@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online to Branch</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'IBM Plex Sans Thai', 'Noto Sans Lao', sans-serif; background: #f8fafc; }
+
+    .card-hover {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.10);
+    }
+    .icon-box {
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .card-hover:hover .icon-box {
+      transform: scale(1.12) rotate(-3deg);
+    }
+    .card-entry:hover .icon-box  { transform: scale(1.12) rotate(-3deg); }
+    .card-branch:hover .icon-box { transform: scale(1.12) rotate(3deg); }
+
+    /* Ripple on click */
+    .card-hover:active { transform: translateY(-2px) scale(0.99); }
+
+    /* Badge pulse on hover */
+    .badge { transition: background 0.2s, color 0.2s; }
+    .card-entry:hover  .badge { background: #059669; color: #fff; }
+    .card-branch:hover .badge { background: #2563eb; color: #fff; }
+
+    /* Back button */
+    .back-btn {
+      transition: background 0.15s, color 0.15s;
+    }
+    .back-btn:hover { background: #f1f5f9; }
+
+    /* User chip */
+    .user-chip {
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid #e2e8f0;
+    }
+
+    /* Decorative background blobs */
+    .blob-green {
+      position: fixed; width: 480px; height: 480px;
+      background: radial-gradient(circle, rgba(16,185,129,0.07) 0%, transparent 70%);
+      top: -120px; left: -120px; pointer-events: none; z-index: 0;
+    }
+    .blob-blue {
+      position: fixed; width: 420px; height: 420px;
+      background: radial-gradient(circle, rgba(59,130,246,0.07) 0%, transparent 70%);
+      bottom: -100px; right: -100px; pointer-events: none; z-index: 0;
+    }
+
+    /* Entrance animation */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.4s ease both; }
+    .fade-up-1 { animation-delay: 0.05s; }
+    .fade-up-2 { animation-delay: 0.15s; }
+    .fade-up-3 { animation-delay: 0.25s; }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+  <!-- Background blobs -->
+  <div class="blob-green"></div>
+  <div class="blob-blue"></div>
+
+  <!-- Main content -->
+  <div class="relative z-10 flex-1 flex items-center justify-center px-6 py-12">
+    <div class="max-w-2xl w-full mx-auto">
+
+      <!-- Header row: back + title -->
+      <div class="flex items-start gap-4 mb-10 fade-up fade-up-1">
+        <button
+          onclick="goBack()"
+          class="back-btn mt-1 flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-gray-400 hover:text-gray-700 cursor-pointer"
+          title="ກັບຄືນ"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </button>
+
+        <div class="flex-1">
+          <div class="flex items-center gap-3 mb-1">
+            <!-- O2B Icon -->
+            <div class="w-10 h-10 bg-violet-100 rounded-xl flex items-center justify-center">
+              <svg class="w-5 h-5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+              </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-800">Online to Branch</h1>
+          </div>
+          <p class="text-gray-500 text-sm ml-13 pl-0.5">ເລືອກໜ້າທີ່ຕ້ອງການໃຊ້ງານ</p>
+        </div>
+
+        <!-- User chip (populated by JS) -->
+        <div id="user-chip" class="user-chip hidden flex-shrink-0 items-center gap-2 px-3 py-1.5 rounded-xl text-sm">
+          <div class="w-6 h-6 bg-violet-200 rounded-full flex items-center justify-center text-violet-700 font-bold text-xs" id="user-avatar">?</div>
+          <span id="user-name-chip" class="text-gray-700 font-medium max-w-[120px] truncate"></span>
+        </div>
+      </div>
+
+      <!-- Two cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 fade-up fade-up-2">
+
+        <!-- Card 1 : ບັນທຶກເຄດ (Online Admin) -->
+        <div
+          onclick="gotoEntry()"
+          class="card-hover card-entry group bg-white rounded-3xl border-2 border-transparent hover:border-emerald-400 cursor-pointer p-10 text-center select-none"
+        >
+          <div class="icon-box w-20 h-20 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <svg class="w-10 h-10 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-gray-800 mb-2 group-hover:text-emerald-600 transition-colors">ບັນທຶກເຄດ</h2>
+          <p class="text-gray-500 text-sm leading-relaxed mb-4">
+            ສຳລັບທີມ Online<br>
+            ບັນທຶກຂໍ້ມູນລູກຄ້າທີ່ຈະໄປສາຂາ
+          </p>
+          <span class="badge inline-block bg-emerald-50 text-emerald-700 text-xs font-semibold px-3 py-1.5 rounded-full">
+            Online Admin
+          </span>
+        </div>
+
+        <!-- Card 2 : Branch Dashboard (Branch Staff) -->
+        <div
+          onclick="gotoBranch()"
+          class="card-hover card-branch group bg-white rounded-3xl border-2 border-transparent hover:border-blue-400 cursor-pointer p-10 text-center select-none"
+        >
+          <div class="icon-box w-20 h-20 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <svg class="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2
+                   M9 5a2 2 0 002 2h2a2 2 0 002-2
+                   M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-gray-800 mb-2 group-hover:text-blue-600 transition-colors">Branch Dashboard</h2>
+          <p class="text-gray-500 text-sm leading-relaxed mb-4">
+            ສຳລັບພະນັກງານສາຂາ<br>
+            ເບິ່ງລາຍການ ແລະ ປິດເຄດດ້ວຍ Invoice
+          </p>
+          <span class="badge inline-block bg-blue-50 text-blue-700 text-xs font-semibold px-3 py-1.5 rounded-full">
+            Branch Staff
+          </span>
+        </div>
+
+      </div><!-- /grid -->
+
+      <!-- Footer note -->
+      <p class="text-center text-xs text-gray-400 mt-8 fade-up fade-up-3">
+        ກະລຸນາເລືອກຕາມໜ້າທີ່ຂອງທ່ານ — ຂໍ້ມູນຈະຖືກບັນທຶກຕາມ User ທີ່ Login ໄວ້
+      </p>
+
+    </div>
+  </div>
+
+  <script>
+    // ── Navigation helpers ─────────────────────────────────
+
+    function goBack() {
+      // If inside ERP iframe → send postMessage to parent
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'changePage', id: 'retail_choice' }, '*');
+        return;
+      }
+      // Fallback: browser back, or direct URL
+      if (document.referrer) {
+        history.back();
+      } else {
+        window.location.href = 'retail_choice.html';
+      }
+    }
+
+    function gotoEntry() {
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'changePage', id: 'o2b_entry' }, '*');
+        return;
+      }
+      window.location.href = 'o2b_entry.html';
+    }
+
+    function gotoBranch() {
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'changePage', id: 'o2b_branch' }, '*');
+        return;
+      }
+      window.location.href = 'o2b_branch.html';
+    }
+
+    // ── User chip ──────────────────────────────────────────
+    function loadUserChip() {
+      try {
+        const user = JSON.parse(localStorage.getItem('lth_erp_user') || '{}');
+        if (!user || !user.name) return;
+
+        const chip    = document.getElementById('user-chip');
+        const avatar  = document.getElementById('user-avatar');
+        const nameEl  = document.getElementById('user-name-chip');
+
+        const displayName = user.name || user.username || '';
+        avatar.textContent  = displayName.charAt(0).toUpperCase();
+        nameEl.textContent  = displayName;
+        chip.classList.remove('hidden');
+        chip.classList.add('flex');
+      } catch (e) { /* silent */ }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadUserChip);
+  </script>
+
+</body>
+</html>

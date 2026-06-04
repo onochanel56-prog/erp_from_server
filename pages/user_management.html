@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Management</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Sans+Lao:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{font-family:'IBM Plex Sans Thai','Noto Sans Lao',sans-serif;background:#f8fafc;}
+.fade{animation:fadeIn .18s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.slide{animation:slideUp .22s cubic-bezier(.4,0,.2,1)}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useRef}=React;
+const API='../api/api_user_management.php';
+
+const ROLES=[
+  {id:'management',label:'Management',color:'bg-red-100 text-red-700'},
+  {id:'mgr',       label:'Manager',   color:'bg-violet-100 text-violet-700'},
+  {id:'supervisor',label:'Supervisor',color:'bg-amber-100 text-amber-700'},
+  {id:'staff',     label:'Staff',     color:'bg-sky-100 text-sky-700'},
+  {id:'tech',      label:'Technical', color:'bg-emerald-100 text-emerald-700'},
+];
+const getRoleInfo=id=>ROLES.find(r=>r.id===id)||{label:id,color:'bg-gray-100 text-gray-600'};
+
+const Avatar=({name,size='md'})=>{
+  const initials=name?.split(' ').map(w=>w).join('').slice(0,2).toUpperCase()||'?';
+  const colors=['bg-emerald-500','bg-blue-500','bg-violet-500','bg-amber-500','bg-rose-500'];
+  const ci=(name?.charCodeAt(0)||0)%colors.length;
+  const s=size==='sm'?'w-8 h-8 text-xs':'w-10 h-10 text-sm';
+  return <div className={`${s} ${colors[ci]} rounded-xl flex items-center justify-center text-white font-bold flex-shrink-0`}>{initials}</div>;
+};
+
+// ── Toast ──────────────────────────────────────────────────────
+const Toast=({msg,type,onClose})=>{
+  useEffect(()=>{const t=setTimeout(onClose,3500);return()=>clearTimeout(t);},[]);
+  const c=type==='success'?'bg-emerald-600':type==='error'?'bg-red-500':'bg-amber-500';
+  return <div className={`fixed top-4 right-4 z- ${c} text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 fade`}>
+    <span className="text-lg">{type==='success'?'✅':type==='error'?'❌':'⚠️'}</span>
+    <span className="font-semibold text-sm">{msg}</span>
+    <button onClick={onClose} className="ml-2 opacity-60 hover:opacity-100 text-lg">×</button>
+  </div>;
+};
+
+// ── Field Component (ຍ້າຍອອກມານອກເພື່ອແກ້ບັນຫາ Cursor ເດັ້ງ) ────────
+const Field = ({ label, type = 'text', required, placeholder, value, onChange, error, firstRef, children }) => (
+  <div>
+    <label className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-1 flex gap-1">
+      {label}{required && <span className="text-red-400">*</span>}
+    </label>
+    {children || (
+      <input ref={firstRef} type={type} value={value}
+        onChange={onChange} placeholder={placeholder || label}
+        className={`w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 transition-colors ${error ? 'border-red-300 bg-red-50' : 'border-gray-200 bg-white'}`} />
+    )}
+    {error && <p className="text-red-500 text-xs mt-0.5">{error}</p>}
+  </div>
+);
+
+// ── User Form Modal ────────────────────────────────────────────
+const UserModal = ({ user, depts, onSave, onClose }) => {
+  const isNew = !user?.id;
+  const [form, setForm] = useState({
+    staff_code: user?.staff_code || '', username: user?.username || '', password: '',
+    name: user?.name || '', role: user?.role || 'staff', department: user?.department || '',
+    position: user?.position || '', branch: user?.branch || '', business_unit: user?.business_unit || '',
+    phone: user?.phone || '', status: user?.status || 'active',
+  });
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
+  const firstRef = useRef();
+  useEffect(() => { firstRef.current?.focus() }, []);
+
+  const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setErrors(e => ({ ...e, [k]: null })); };
+
+  const validate = () => {
+    const e = {};
+    if (!form.username.trim()) e.username = 'จำเป็น';
+    if (!form.name.trim()) e.name = 'จำเป็น';
+    if (isNew && !form.password) e.password = 'จำเป็นสำหรับ User ใหม่';
+    if (form.password && form.password.length < 4) e.password = 'ต้องมีอย่างน้อย 4 ตัว';
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const handleSave = async () => {
+    if (!validate()) return;
+    setSaving(true);
+    try {
+      const payload = { ...form, action: 'save', id: user?.id || 0 };
+      if (!payload.password) delete payload.password;
+      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const d = await res.json();
+      if (d.status === 'success') onSave(d.message);
+      else setErrors({ form: d.message });
+    } catch (e) { setErrors({ form: 'เกิดข้อผิดพลาด' }); }
+    setSaving(false);
+  };
+
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 fade p-4" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col slide">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-emerald-800 to-emerald-600 px-6 py-4 rounded-t-2xl flex items-center justify-between flex-shrink-0">
+        <div>
+          <p className="text-emerald-200 text-xs uppercase tracking-widest">{isNew ? 'เพิ่ม User ใหม่' : 'แก้ไข User'}</p>
+          <h2 className="text-white font-black text-lg">{isNew ? 'New User' : user?.name}</h2>
+        </div>
+        <button onClick={onClose} className="text-white/60 hover:text-white text-2xl">×</button>
+      </div>
+
+      {/* Body */}
+      <div className="overflow-y-auto p-6 space-y-4">
+        {errors.form && <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-red-700 text-sm">❌ {errors.form}</div>}
+
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Staff Code" placeholder="e.g. LTH001" value={form.staff_code} onChange={e => set('staff_code', e.target.value)} error={errors.staff_code} />
+          <Field label="Username" required firstRef={firstRef} value={form.username} onChange={e => set('username', e.target.value)} error={errors.username} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="ชื่อ-นามสกุล" required placeholder="Full Name" value={form.name} onChange={e => set('name', e.target.value)} error={errors.name} />
+          <Field label={isNew ? 'Password' : 'Password ใหม่ (ว่าง=ไม่เปลี่ยน)'} type="password" required={isNew} placeholder="••••••••" value={form.password} onChange={e => set('password', e.target.value)} error={errors.password} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Role" error={errors.role}>
+            <select value={form.role} onChange={e => set('role', e.target.value)}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white">
+              {ROLES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Status" error={errors.status}>
+            <select value={form.status} onChange={e => set('status', e.target.value)}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white">
+              <option value="active">✅ Active</option>
+              <option value="inactive">⏸ Inactive</option>
+            </select>
+          </Field>
+        </div>
+        <Field label="Department" error={errors.department}>
+          <input list="dept-list" value={form.department} onChange={e => set('department', e.target.value)}
+            placeholder="เลือกหรือพิมพ์"
+            className={`w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 ${errors.department ? 'border-red-300' : 'border-gray-200'}`} />
+          <datalist id="dept-list">{depts.map(d => <option key={d} value={d} />)}</datalist>
+        </Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Position" placeholder="e.g. Showroom Manager" value={form.position} onChange={e => set('position', e.target.value)} error={errors.position} />
+          <Field label="Phone" placeholder="020000000" value={form.phone} onChange={e => set('phone', e.target.value)} error={errors.phone} />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Branch" placeholder="e.g. LTH DPL" value={form.branch} onChange={e => set('branch', e.target.value)} error={errors.branch} />
+          <Field label="Business Unit" placeholder="e.g. R4 LTH" value={form.business_unit} onChange={e => set('business_unit', e.target.value)} error={errors.business_unit} />
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="px-6 pb-5 pt-2 flex gap-3 flex-shrink-0 border-t border-gray-100">
+        <button onClick={onClose} className="flex-1 border border-gray-200 rounded-xl py-2.5 text-sm text-gray-600 hover:bg-gray-50 font-semibold">ยกเลิก</button>
+        <button onClick={handleSave} disabled={saving}
+          className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-50 transition-colors">
+          {saving ? '⏳ กำลังบันทึก...' : `${isNew ? '➕ เพิ่ม User' : '💾 บันทึก'}`}
+        </button>
+      </div>
+    </div>
+  </div>;
+};
+
+// ── Password Reset Modal ───────────────────────────────────────
+const PwdModal=({user,onSave,onClose})=>{
+  const [pwd,setPwd]=useState('');const [saving,setSaving]=useState(false);const [err,setErr]=useState('');
+  const save=async()=>{
+    if(pwd.length<4){setErr('ต้องมีอย่างน้อย 4 ตัว');return;}
+    setSaving(true);
+    try{
+      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'reset_password',id:user.id,password:pwd})});
+      const d=await r.json();
+      if(d.status==='success') onSave('Reset password สำเร็จ');
+      else setErr(d.message);
+    }catch(e){setErr('เกิดข้อผิดพลาด');}
+    setSaving(false);
+  };
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 fade">
+    <div className="bg-white rounded-2xl shadow-2xl w-80 p-6 slide">
+      <h3 className="font-black text-gray-800 mb-1">Reset Password</h3>
+      <p className="text-gray-500 text-sm mb-4">{user.name}</p>
+      <input type="password" value={pwd} onChange={e=>{setPwd(e.target.value);setErr('');}}
+        placeholder="New password (min 4 chars)"
+        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 mb-2"/>
+      {err&&<p className="text-red-500 text-xs mb-2">{err}</p>}
+      <div className="flex gap-3">
+        <button onClick={onClose} className="flex-1 border border-gray-200 rounded-xl py-2 text-sm hover:bg-gray-50">ยกเลิก</button>
+        <button onClick={save} disabled={saving} className="flex-1 bg-emerald-600 text-white rounded-xl py-2 text-sm font-bold hover:bg-emerald-700 disabled:opacity-50">
+          {saving?'⏳...':'🔑 Reset'}
+        </button>
+      </div>
+    </div>
+  </div>;
+};
+
+// ── Confirm Dialog ─────────────────────────────────────────────
+const Confirm=({msg,sub,confirmText,danger,onConfirm,onClose})=>(
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 fade">
+    <div className="bg-white rounded-2xl shadow-2xl w-80 p-6 slide">
+      <p className="font-black text-gray-800 mb-1">{msg}</p>
+      {sub&&<p className="text-gray-500 text-sm mb-5">{sub}</p>}
+      <div className="flex gap-3 mt-4">
+        <button onClick={onClose} className="flex-1 border border-gray-200 rounded-xl py-2 text-sm hover:bg-gray-50">ยกเลิก</button>
+        <button onClick={onConfirm} className={`flex-1 rounded-xl py-2 text-sm font-bold text-white ${danger?'bg-red-500 hover:bg-red-600':'bg-emerald-600 hover:bg-emerald-700'}`}>
+          {confirmText||'ยืนยัน'}
+        </button>
+      </div>
+    </div>
+  </div>
+);
+
+// ── Main App ───────────────────────────────────────────────────
+function App(){
+  const [user,setUser]=useState(null);
+  const [users,setUsers]=useState([]);
+  const [depts,setDepts]=useState([]);
+  const [total,setTotal]=useState(0);
+  const [pages,setPages]=useState(1);
+  const [page,setPage]=useState(1);
+  const [stats,setStats]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [search,setSearch]=useState('');
+  const [filterDept,setFilterDept]=useState('');
+  const [filterRole,setFilterRole]=useState('');
+  const [filterStatus,setFilterStatus]=useState('active');
+  const [modal,setModal]=useState(null);
+  const [toast,setToast]=useState(null);
+  const searchRef=useRef();
+
+  const showToast=(m,t='success')=>setToast({msg:m,type:t});
+
+  useEffect(()=>{
+    try{const u=JSON.parse(localStorage.getItem('lth_erp_user')||'{}');setUser(u);}catch(e){}
+  },[]);
+  useEffect(()=>{load();},[page,filterDept,filterRole,filterStatus]);
+  useEffect(()=>{const t=setTimeout(()=>setPage(1)||load(),400);return()=>clearTimeout(t);},[search]);
+
+  const load=async()=>{
+    setLoading(true);
+    try{
+      const params=new URLSearchParams({action:'list',search,dept:filterDept,role:filterRole,status:filterStatus,page});
+      const r=await fetch(`${API}?${params}`);
+      const d=await r.json();
+      if(d.status==='success'){
+        setUsers(d.data.users||[]);setTotal(d.data.total);
+        setPages(d.data.pages);setStats(d.data.stats||[]);
+      }
+    }catch(e){showToast('โหลดล้มเหลว','error');}
+    setLoading(false);
+  };
+
+  useEffect(()=>{
+    fetch(`${API}?action=depts`).then(r=>r.json()).then(d=>{if(d.status==='success')setDepts(d.data);});
+  },[]);
+
+  const handleSave=async(msg)=>{setModal(null);showToast(msg);await load();};
+
+  const toggleStatus=async(u)=>{
+    try{
+      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'toggle_status',id:u.id})});
+      const d=await r.json();
+      if(d.status==='success'){showToast(`${d.data.status==='active'?'✅ Activated':'⏸ Deactivated'}: ${u.name}`);load();}
+    }catch(e){showToast('เกิดข้อผิดพลาด','error');}
+    setModal(null);
+  };
+
+  const deleteUser=async(u)=>{
+    try{
+      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'delete',id:u.id})});
+      const d=await r.json();
+      if(d.status==='success'){showToast(`ลบ ${u.name} แล้ว`);load();}
+    }catch(e){showToast('เกิดข้อผิดพลาด','error');}
+    setModal(null);
+  };
+
+  const safeRole = (user?.roleId || '').toLowerCase();
+  const isMgmt = safeRole === 'management' || safeRole === 'admin';
+
+  // Stats aggregation
+  const statTotal=stats.reduce((s,r)=>s+(r.status!=='deleted'?parseInt(r.c):0),0);
+  const statActive=stats.reduce((s,r)=>s+(r.status==='active'?parseInt(r.c):0),0);
+  const statMgr=stats.reduce((s,r)=>s+(r.role==='mgr'&&r.status!=='deleted'?parseInt(r.c):0),0);
+
+  return <div className="min-h-screen bg-slate-50">
+    {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+
+    {/* Modals */}
+    {modal?.type==='add'&&<UserModal user={null} depts={depts} onSave={handleSave} onClose={()=>setModal(null)}/>}
+    {modal?.type==='edit'&&<UserModal user={modal.user} depts={depts} onSave={handleSave} onClose={()=>setModal(null)}/>}
+    {modal?.type==='pwd'&&<PwdModal user={modal.user} onSave={m=>{setModal(null);showToast(m);}} onClose={()=>setModal(null)}/>}
+    {modal?.type==='toggle'&&<Confirm msg={`${modal.user.status==='active'?'Deactivate':'Activate'} User?`} sub={modal.user.name}
+      confirmText={modal.user.status==='active'?'⏸ Deactivate':'✅ Activate'}
+      onConfirm={()=>toggleStatus(modal.user)} onClose={()=>setModal(null)}/>}
+    {modal?.type==='del'&&<Confirm msg="ลบ User นี้?" sub={`${modal.user.name} (@${modal.user.username})`}
+      confirmText="🗑 ลบ" danger onConfirm={()=>deleteUser(modal.user)} onClose={()=>setModal(null)}/>}
+
+    {/* Header */}
+    <div className="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-30">
+      <div className="px-4 py-3 flex items-center gap-4">
+        <button onClick={()=>window.parent.postMessage({type:'changePage',id:'dashboard'},'*')}
+          className="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 flex items-center justify-center text-emerald-700 transition-colors flex-shrink-0">
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <div className="flex-1">
+          <p className="text-[10px] text-gray-400 uppercase tracking-widest font-semibold">LTH ERP Admin</p>
+          <h1 className="font-black text-gray-800 text-lg leading-tight">User Management</h1>
+        </div>
+        {isMgmt&&<button onClick={()=>setModal({type:'add'})}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 shadow-sm">
+          <span className="text-base">+</span> เพิ่ม User
+        </button>}
+      </div>
+    </div>
+
+    <div className="px-4 py-5 max-w-7xl mx-auto">
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-4 mb-5">
+        {[
+          {label:'Total Users',v:statTotal,icon:'👥',c:'border-l-slate-400'},
+          {label:'Active',v:statActive,icon:'✅',c:'border-l-emerald-500'},
+          {label:'Managers',v:statMgr,icon:'🏆',c:'border-l-violet-500'},
+        ].map(s=>(
+          <div key={s.label} className={`bg-white rounded-2xl border border-slate-100 border-l-4 ${s.c} p-4 shadow-sm`}>
+            <div className="flex items-center gap-3">
+              <span className="text-2xl">{s.icon}</span>
+              <div>
+                <p className="text-2xl font-black text-gray-800">{s.v}</p>
+                <p className="text-xs text-gray-500 font-semibold">{s.label}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-4">
+        <div className="flex flex-wrap gap-3">
+          <div className="flex-1 min-w-48 relative">
+            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input ref={searchRef} value={search} onChange={e=>setSearch(e.target.value)}
+              placeholder="ค้นหา ชื่อ / username / รหัส..."
+              className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400"/>
+          </div>
+          <select value={filterDept} onChange={e=>{setFilterDept(e.target.value);setPage(1);}}
+            className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400 min-w-36">
+            <option value="">ทุก Department</option>
+            {depts.map(d=><option key={d} value={d}>{d}</option>)}
+          </select>
+          <select value={filterRole} onChange={e=>{setFilterRole(e.target.value);setPage(1);}}
+            className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+            <option value="">ทุก Role</option>
+            {ROLES.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+          <select value={filterStatus} onChange={e=>{setFilterStatus(e.target.value);setPage(1);}}
+            className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+            <option value="">ทุก Status</option>
+            <option value="active">✅ Active</option>
+            <option value="inactive">⏸ Inactive</option>
+          </select>
+          {(search||filterDept||filterRole||filterStatus)&&
+            <button onClick={()=>{setSearch('');setFilterDept('');setFilterRole('');setFilterStatus('active');setPage(1);}}
+              className="text-xs text-gray-500 hover:text-red-500 font-semibold px-3 py-2.5 rounded-xl hover:bg-red-50 transition-colors">
+              ✕ ล้าง
+            </button>}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        {loading?<div className="flex items-center justify-center py-16 gap-3">
+          <div className="w-8 h-8 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"/>
+          <span className="text-gray-400 text-sm">กำลังโหลด...</span>
+        </div>:users.length===0?<div className="py-16 text-center">
+          <p className="text-4xl mb-2">🔍</p>
+          <p className="text-gray-500 font-semibold">ไม่พบ User ที่ตรงกับเงื่อนไข</p>
+        </div>:
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b border-slate-200">
+              <tr>
+                <th className="text-left px-4 py-3 font-semibold text-slate-600 text-xs uppercase">User</th>
+                <th className="text-left px-3 py-3 font-semibold text-slate-600 text-xs uppercase">Department / Position</th>
+                <th className="text-center px-3 py-3 font-semibold text-slate-600 text-xs uppercase">Role</th>
+                <th className="text-left px-3 py-3 font-semibold text-slate-600 text-xs uppercase">Branch / BU</th>
+                <th className="text-center px-3 py-3 font-semibold text-slate-600 text-xs uppercase">Status</th>
+                <th className="text-center px-3 py-3 font-semibold text-slate-600 text-xs uppercase no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map(u=>{
+                const ri=getRoleInfo(u.role);
+                const isActive=u.status==='active';
+                return <tr key={u.id} className={`border-b border-slate-100 hover:bg-emerald-50/30 transition-colors ${!isActive?'opacity-60':''}`}>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={u.name}/>
+                      <div>
+                        <p className="font-bold text-gray-800 leading-tight">{u.name}</p>
+                        <p className="text-xs text-gray-400">@{u.username} {u.staff_code&&`· ${u.staff_code}`}</p>
+                        {u.phone&&<p className="text-xs text-gray-400">📞 {u.phone}</p>}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">
+                    <p className="text-gray-700 text-xs font-semibold">{u.department||'—'}</p>
+                    <p className="text-gray-400 text-xs">{u.position||'—'}</p>
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${ri.color}`}>{ri.label}</span>
+                  </td>
+                  <td className="px-3 py-3">
+                    <p className="text-gray-600 text-xs">{u.branch||'—'}</p>
+                    <p className="text-gray-400 text-xs">{u.business_unit||'—'}</p>
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${isActive?'bg-emerald-100 text-emerald-700':'bg-gray-100 text-gray-500'}`}>
+                      {isActive?'✅ Active':'⏸ Inactive'}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex gap-1 justify-center">
+                      <button onClick={()=>setModal({type:'edit',user:u})} title="แก้ไข"
+                        className="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center justify-center transition-colors">
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                      </button>
+                      <button onClick={()=>setModal({type:'pwd',user:u})} title="Reset Password"
+                        className="w-8 h-8 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 flex items-center justify-center transition-colors text-sm">
+                        🔑
+                      </button>
+                      <button onClick={()=>setModal({type:'toggle',user:u})} title={isActive?'Deactivate':'Activate'}
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors text-sm ${isActive?'bg-orange-50 hover:bg-orange-100 text-orange-600':'bg-emerald-50 hover:bg-emerald-100 text-emerald-600'}`}>
+                        {isActive?'⏸':'▶'}
+                      </button>
+                      {isMgmt&&<button onClick={()=>setModal({type:'del',user:u})} title="ลบ"
+                        className="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 flex items-center justify-center transition-colors">
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      </button>}
+                    </div>
+                  </td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+        </div>}
+
+        {/* Pagination */}
+        {pages>1&&<div className="flex items-center justify-between px-4 py-3 border-t border-slate-100">
+          <p className="text-xs text-gray-500">แสดง {users.length} จาก {total} รายการ</p>
+          <div className="flex gap-2">
+            <button onClick={()=>setPage(p=>Math.max(1,p-1))} disabled={page===1}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs hover:bg-slate-50 disabled:opacity-40">← ก่อน</button>
+            <span className="px-3 py-1.5 text-xs font-bold text-emerald-700">{page}/{pages}</span>
+            <button onClick={()=>setPage(p=>Math.min(pages,p+1))} disabled={page===pages}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs hover:bg-slate-50 disabled:opacity-40">ถัดไป →</button>
+          </div>
+        </div>}
+      </div>
+    </div>
+  </div>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

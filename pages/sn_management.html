@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SN Management — LTH ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18.2.0/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<!-- JsBarcode for Code-128 -->
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<!-- QRCode -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+
+<style>
+*{font-family:'Noto Sans Lao','Noto Sans Thai',sans-serif!important;}
+body{background:#f1f5f9;margin:0;padding:0;}
+::-webkit-scrollbar{width:7px;height:7px;}
+::-webkit-scrollbar-thumb{background:#10b981;border-radius:4px;}
+::-webkit-scrollbar-track{background:#f1f5f9;}
+
+/* ── Tabs ── */
+.tab-btn{padding:10px 20px;border-radius:10px 10px 0 0;font-weight:600;font-size:13px;cursor:pointer;border:none;background:transparent;transition:all .2s;}
+.tab-btn.active{background:#065f46;color:#fff;}
+.tab-btn:not(.active){color:#374151;background:#e5e7eb;}
+.tab-btn:not(.active):hover{background:#d1fae5;color:#065f46;}
+
+/* ── Table ── */
+.sn-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.sn-table thead th{background:#065f46;color:#fff;padding:9px 12px;text-align:left;position:sticky;top:0;z-index:5;white-space:nowrap;}
+.sn-table tbody tr{border-bottom:1px solid #f1f5f9;transition:background .1s;}
+.sn-table tbody tr:hover{background:#f0fdf4;}
+.sn-table tbody td{padding:8px 12px;color:#374151;vertical-align:middle;}
+.tbl-wrap{overflow-x:auto;max-height:400px;}
+.tbl-wrap::-webkit-scrollbar{width:5px;height:5px;}
+.tbl-wrap::-webkit-scrollbar-thumb{background:#a7f3d0;border-radius:4px;}
+
+/* ── Badge ── */
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:700;}
+.badge-gen{background:#dbeafe;color:#1e40af;}
+.badge-prt{background:#dcfce7;color:#15803d;}
+.badge-void{background:#fee2e2;color:#b91c1c;}
+
+/* ── Sticker Print ── */
+@media print {
+  body > *:not(#print-area) { display:none!important; }
+  #print-area { display:block!important; }
+  @page { margin:0; }
+}
+#print-area { display:none; }
+
+.sticker{
+  width:var(--sticker-w,8cm);
+  height:var(--sticker-h,4cm);
+  border:1px dashed #ccc;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:4px;box-sizing:border-box;
+  page-break-inside:avoid;
+  margin:2mm;
+  font-family:'Noto Sans Lao','Noto Sans Thai',sans-serif!important;
+}
+.sticker-sn{font-size:11px;font-weight:700;color:#065f46;margin-top:2px;letter-spacing:.5px;}
+.sticker-name{font-size:9px;color:#374151;margin-top:1px;text-align:center;}
+.sticker-date{font-size:8px;color:#6b7280;margin-top:1px;}
+
+/* ── Loader ── */
+#loader{position:fixed;inset:0;background:rgba(255,255,255,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;}
+.spin{width:44px;height:44px;border:5px solid #e2e8f0;border-top-color:#10b981;border-radius:50%;animation:spin .85s linear infinite;margin-bottom:10px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Input ── */
+.inp{border:1.5px solid #d1d5db;border-radius:10px;padding:8px 12px;font-size:13px;width:100%;outline:none;transition:border .2s;}
+.inp:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.12);}
+.sel{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;-webkit-appearance:none;appearance:none;padding-right:32px;}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:600;z-index:99999;animation:slideIn .3s ease;box-shadow:0 8px 24px rgba(0,0,0,.15);}
+.toast-ok{background:#065f46;color:#fff;}
+.toast-err{background:#b91c1c;color:#fff;}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loader">
+  <div class="spin"></div>
+  <p style="color:#10b981;font-weight:700;font-size:13px;">ກຳລັງໂຫຼດລະບົບ SN...</p>
+</div>
+
+<!-- Print Area -->
+<div id="print-area"></div>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─────────────────────────────────────────────────────────────
+// CONFIG — เปลี่ยน path ให้ตรงกับ server จริง
+// ─────────────────────────────────────────────────────────────
+const API = './api/api_serial_number.php';
+const CURRENT_USER = 'admin'; // TODO: อ่านจาก session/localStorage
+
+// ─────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────
+function post(action, body) {
+  return fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, ...body })
+  }).then(r => r.json());
+}
+
+function fmtDate(str) {
+  if (!str) return '-';
+  return new Date(str).toLocaleString('th-TH', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// Toast
+// ─────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = (type === 'ok' ? '✅ ' : '❌ ') + msg;
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 3500);
+}
+
+// ─────────────────────────────────────────────────────────────
+// Print Engine
+// ─────────────────────────────────────────────────────────────
+function printStickers(records, stickerSize, barcodeType) {
+  const [w, h] = stickerSize === '5x3' ? ['5cm','3cm'] : ['8cm','4cm'];
+  const area = document.getElementById('print-area');
+  area.innerHTML = '';
+  area.style.cssText = `display:flex;flex-wrap:wrap;padding:4mm;background:#fff;`;
+
+  records.forEach(rec => {
+    const div = document.createElement('div');
+    div.className = 'sticker';
+    div.style.setProperty('--sticker-w', w);
+    div.style.setProperty('--sticker-h', h);
+
+    if (barcodeType === 'qr') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 70; canvas.height = 70;
+      QRCode.toCanvas(canvas, rec.Serial_Number, { width: 70, margin: 1 });
+      div.appendChild(canvas);
+    } else {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      div.appendChild(svg);
+      JsBarcode(svg, rec.Serial_Number, {
+        format: 'CODE128', width: 1.5, height: 35,
+        displayValue: false, margin: 2
+      });
+    }
+    const snEl = document.createElement('div');
+    snEl.className = 'sticker-sn';
+    snEl.textContent = rec.Serial_Number;
+    div.appendChild(snEl);
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'sticker-name';
+    nameEl.textContent = rec.Item_Name || rec.Item_Code;
+    div.appendChild(nameEl);
+
+    const dateEl = document.createElement('div');
+    dateEl.className = 'sticker-date';
+    dateEl.textContent = new Date(rec.Generated_Date).toLocaleDateString('th-TH');
+    div.appendChild(dateEl);
+
+    area.appendChild(div);
+  });
+
+  setTimeout(() => { window.print(); }, 300);
+}
+
+// ─────────────────────────────────────────────────────────────
+// Badge
+// ─────────────────────────────────────────────────────────────
+function StatusBadge({ status }) {
+  const cls = status === 'Generated' ? 'badge-gen' :
+              status === 'Printed'   ? 'badge-prt' : 'badge-void';
+  const lbl = status === 'Generated' ? '🔵 Generated' :
+              status === 'Printed'   ? '🟢 Printed'   : '🔴 Void';
+  return <span className={`badge ${cls}`}>{lbl}</span>;
+}
+
+// ─────────────────────────────────────────────────────────────
+// SN Table (shared)
+// ─────────────────────────────────────────────────────────────
+function SNTable({ rows, selectable, selected, onToggle, onToggleAll }) {
+  if (!rows.length) return (
+    <div className="text-center py-12 text-gray-400 text-sm">
+      <div className="text-4xl mb-2">📭</div>ບໍ່ມີຂໍ້ມູນ
+    </div>
+  );
+  const allChecked = rows.length > 0 && rows.every(r => selected.has(r.SN_ID));
+
+  return (
+    <div className="tbl-wrap rounded-xl border border-slate-200">
+      <table className="sn-table">
+        <thead>
+          <tr>
+            {selectable && (
+              <th style={{width:36}}>
+                <input type="checkbox" checked={allChecked}
+                  onChange={() => onToggleAll(rows)}
+                  style={{accentColor:'#10b981',width:15,height:15}}/>
+              </th>
+            )}
+            <th>#</th>
+            <th>Serial Number</th>
+            <th>Item Code</th>
+            <th>ຊື່ສິນຄ້າ</th>
+            <th>Status</th>
+            <th>ວັນທີສ້າງ</th>
+            <th>ສ້າງໂດຍ</th>
+            <th>ວັນທີພິມ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.SN_ID} className={selected?.has(r.SN_ID) ? 'bg-emerald-50' : ''}>
+              {selectable && (
+                <td>
+                  <input type="checkbox" checked={selected.has(r.SN_ID)}
+                    onChange={() => onToggle(r.SN_ID)}
+                    style={{accentColor:'#10b981',width:15,height:15}}/>
+                </td>
+              )}
+              <td className="text-gray-400 text-xs">{i+1}</td>
+              <td>
+                <code className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md text-xs font-bold tracking-wider">
+                  {r.Serial_Number}
+                </code>
+              </td>
+              <td className="text-xs font-mono text-slate-600">{r.Item_Code}</td>
+              <td className="text-xs">{r.Item_Name || '-'}</td>
+              <td><StatusBadge status={r.Status}/></td>
+              <td className="text-xs text-gray-500">{fmtDate(r.Generated_Date)}</td>
+              <td className="text-xs text-gray-500">{r.Generated_By || '-'}</td>
+              <td className="text-xs text-gray-500">{r.Printed_Date ? fmtDate(r.Printed_Date) : '-'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Print Settings Modal
+// ─────────────────────────────────────────────────────────────
+function PrintModal({ rows, onClose, onMarkPrinted }) {
+  const [size, setSize] = useState('8x4');
+  const [type, setType] = useState('barcode');
+
+  function doPrint() {
+    printStickers(rows, size, type);
+    onMarkPrinted(rows.map(r => r.SN_ID));
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <h3 className="font-bold text-slate-800 text-base mb-4 flex items-center gap-2">
+          🖨️ ຕັ້ງຄ່າການພິມ Sticker ({rows.length} ລາຍການ)
+        </h3>
+
+        <div className="space-y-4">
+          <div>
+            <label className="text-xs font-semibold text-slate-600 mb-1.5 block">ຂະໜາດ Sticker</label>
+            <select className="inp sel" value={size} onChange={e=>setSize(e.target.value)}>
+              <option value="8x4">8 × 4 cm (ມາດຕະຖານ)</option>
+              <option value="5x3">5 × 3 cm (ຂະໜາດນ້ອຍ)</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-600 mb-1.5 block">ປະເພດ Barcode</label>
+            <div className="flex gap-3">
+              {[['barcode','📊 Code 128 (Barcode)'],['qr','⬛ QR Code']].map(([v,l])=>(
+                <label key={v} className={`flex-1 flex items-center gap-2 p-3 rounded-xl border-2 cursor-pointer transition-all text-sm font-medium
+                  ${type===v ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600'}`}>
+                  <input type="radio" name="btype" value={v} checked={type===v}
+                    onChange={()=>setType(v)} className="hidden"/>
+                  {l}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-2 mt-6">
+          <button onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border-2 border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-50 transition-colors">
+            ຍົກເລີກ
+          </button>
+          <button onClick={doPrint}
+            className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2">
+            🖨️ ພິມ Sticker
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// TAB 1 — Generate
+// ─────────────────────────────────────────────────────────────
+function TabGenerate({ items, onGenerated }) {
+  const [itemCode, setItemCode] = useState('');
+  const [qty, setQty] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [filter, setFilter] = useState('');
+
+  const filtered = items.filter(it =>
+    !filter || it.ItemCode.toLowerCase().includes(filter.toLowerCase()) ||
+    (it.Description||'').toLowerCase().includes(filter.toLowerCase())
+  );
+
+  async function doGenerate() {
+    if (!itemCode) { showToast('ກະລຸນາເລືອກ Item Code', 'err'); return; }
+    if (qty < 1 || qty > 1000) { showToast('ຈຳນວນຕ້ອງຢູ່ 1-1000', 'err'); return; }
+    setLoading(true);
+    try {
+      const res = await post('generate', { item_code: itemCode, quantity: qty, created_by: CURRENT_USER });
+      if (res.status === 'ok') {
+        showToast(res.message);
+        onGenerated(res.data);
+      } else {
+        showToast(res.message, 'err');
+      }
+    } catch(e) {
+      showToast('ເກີດຂໍ້ຜິດພາດ: ' + e.message, 'err');
+    }
+    setLoading(false);
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Form */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h3 className="font-bold text-slate-700 text-sm mb-4 flex items-center gap-2">
+          <span className="w-6 h-6 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center text-xs font-black">1</span>
+          ກຳນົດເງື່ອນໄຂ
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="md:col-span-2">
+            <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Item Code *</label>
+            <input className="inp" placeholder="ຄົ້ນຫາ ItemCode / ຊື່ສິນຄ້າ..."
+              value={filter} onChange={e=>setFilter(e.target.value)}/>
+            <div className="mt-1.5" style={{maxHeight:160,overflowY:'auto',border:'1.5px solid #d1d5db',borderRadius:10}}>
+              {filtered.slice(0,50).map(it => (
+                <div key={it.ItemCode}
+                  onClick={()=>{setItemCode(it.ItemCode);setFilter(it.ItemCode+' — '+(it.Description||''));}}
+                  className={`px-3 py-2 cursor-pointer text-xs flex justify-between items-center transition-colors
+                    ${itemCode===it.ItemCode ? 'bg-emerald-600 text-white' : 'hover:bg-emerald-50 text-slate-700'}`}>
+                  <span className="font-mono font-bold">{it.ItemCode}</span>
+                  <span className="ml-2 truncate text-right opacity-80">{it.Description}</span>
+                </div>
+              ))}
+              {!filtered.length && <div className="text-center py-3 text-gray-400 text-xs">ບໍ່ພົບ Item</div>}
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-600 mb-1.5 block">ຈຳນວນ SN (1-1000) *</label>
+            <input type="number" className="inp" min={1} max={1000}
+              value={qty} onChange={e=>setQty(parseInt(e.target.value)||1)}/>
+            <div className="mt-3 p-3 bg-slate-50 rounded-xl text-xs text-slate-500">
+              <div className="font-semibold text-slate-700 mb-1">Format SN:</div>
+              <code className="bg-white border border-slate-200 px-2 py-1 rounded-md text-emerald-700 font-bold">
+                {itemCode||'[ItemCode]'}-{new Date().toISOString().slice(0,10).replace(/-/g,'')}-0001
+              </code>
+            </div>
+          </div>
+        </div>
+
+        <button onClick={doGenerate} disabled={loading}
+          className="mt-5 px-6 py-2.5 bg-emerald-600 text-white font-bold text-sm rounded-xl hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2">
+          {loading
+            ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>ກຳລັງສ້າງ...</>
+            : <>⚙️ Generate SN</>}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// TAB 2 — Print
+// ─────────────────────────────────────────────────────────────
+function TabPrint({ rows, setRows }) {
+  const [selected, setSelected] = useState(new Set());
+  const [showModal, setShowModal] = useState(false);
+
+  function toggle(id) {
+    setSelected(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
+  }
+  function toggleAll(allRows) {
+    const allIds = allRows.map(r=>r.SN_ID);
+    const allIn  = allIds.every(id => selected.has(id));
+    if (allIn) setSelected(prev => { const s=new Set(prev); allIds.forEach(id=>s.delete(id)); return s; });
+    else setSelected(prev => { const s=new Set(prev); allIds.forEach(id=>s.add(id)); return s; });
+  }
+  function selectedRows() { return rows.filter(r => selected.has(r.SN_ID)); }
+
+  async function markPrinted(ids) {
+    await post('mark_printed', { sn_ids: ids, printed_by: CURRENT_USER });
+    setRows(prev => prev.map(r => ids.includes(r.SN_ID)
+      ? { ...r, Status: 'Printed', Printed_Date: new Date().toISOString(), Printed_By: CURRENT_USER }
+      : r
+    ));
+    showToast(`ອັບເດດ Printed Status ${ids.length} ລາຍການ`);
+  }
+
+  if (!rows.length) return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+      <div className="text-5xl mb-3">🖨️</div>
+      <div className="text-slate-500 text-sm">ຍັງບໍ່ມີ SN ທີ່ Generate — ໄປທີ່ Tab "Generate" ກ່ອນ</div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {showModal && (
+        <PrintModal
+          rows={selectedRows()}
+          onClose={() => setShowModal(false)}
+          onMarkPrinted={(ids) => { markPrinted(ids); setShowModal(false); }}
+        />
+      )}
+
+      {/* Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
+        <div className="text-sm font-semibold text-slate-700">
+          ✅ ເລືອກ {selected.size} / {rows.length} ລາຍການ
+        </div>
+        <div className="flex-1"/>
+        <button onClick={()=>setSelected(new Set(rows.map(r=>r.SN_ID)))}
+          className="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+          ✅ ເລືອກທັງໝົດ
+        </button>
+        <button onClick={()=>setSelected(new Set())}
+          className="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+          ☐ ລ້າງ
+        </button>
+        <button
+          onClick={() => { if(!selected.size){showToast('ກະລຸນາເລືອກ SN ກ່ອນ','err');return;} setShowModal(true); }}
+          className="px-5 py-2 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 transition-colors flex items-center gap-2">
+          🖨️ Print Selected ({selected.size})
+        </button>
+      </div>
+
+      <SNTable rows={rows} selectable selected={selected} onToggle={toggle} onToggleAll={toggleAll}/>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// TAB 3 — Search & Reprint
+// ─────────────────────────────────────────────────────────────
+function TabSearch({ items, onReprintQueue }) {
+  const [filters, setFilters] = useState({ item_code:'', sn_keyword:'', status:'', date_from:'', date_to:'' });
+  const [results, setResults] = useState([]);
+  const [selected, setSelected] = useState(new Set());
+  const [loading, setLoading] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [reprintRows, setReprintRows] = useState([]);
+
+  function setF(k,v){ setFilters(prev=>({...prev,[k]:v})); }
+
+  async function doSearch() {
+    setLoading(true);
+    try {
+      const res = await post('search', filters);
+      if (res.status === 'ok') { setResults(res.data); setSelected(new Set()); }
+      else showToast(res.message, 'err');
+    } catch(e){ showToast('Error: '+e.message,'err'); }
+    setLoading(false);
+  }
+
+  function toggle(id){ setSelected(prev=>{const s=new Set(prev);s.has(id)?s.delete(id):s.add(id);return s;}); }
+  function toggleAll(rows){ const ids=rows.map(r=>r.SN_ID);const allIn=ids.every(id=>selected.has(id));
+    if(allIn)setSelected(prev=>{const s=new Set(prev);ids.forEach(id=>s.delete(id));return s;});
+    else setSelected(prev=>{const s=new Set(prev);ids.forEach(id=>s.add(id));return s;});
+  }
+
+  async function doVoid() {
+    if (!selected.size) { showToast('ກະລຸນາເລືອກ SN', 'err'); return; }
+    if (!confirm(`Void ${selected.size} SN ທີ່ເລືອກ?`)) return;
+    const ids = [...selected];
+    const res = await post('void', { sn_ids: ids, void_by: CURRENT_USER });
+    if (res.status === 'ok') {
+      setResults(prev => prev.map(r => ids.includes(r.SN_ID) ? {...r, Status:'Void'} : r));
+      setSelected(new Set());
+      showToast(`Void ${ids.length} SN ສຳເລັດ`);
+    }
+  }
+
+  function doReprint() {
+    if (!selected.size) { showToast('ກະລຸນາເລືອກ SN', 'err'); return; }
+    const rows = results.filter(r => selected.has(r.SN_ID) && r.Status !== 'Void');
+    if (!rows.length) { showToast('SN ທີ່ເລືອກຖືກ Void ທັງໝົດ', 'err'); return; }
+    setReprintRows(rows);
+    setShowModal(true);
+  }
+
+  async function markPrinted(ids) {
+    await post('mark_printed', { sn_ids: ids, printed_by: CURRENT_USER });
+    setResults(prev => prev.map(r => ids.includes(r.SN_ID)
+      ? { ...r, Status: 'Printed', Printed_Date: new Date().toISOString(), Printed_By: CURRENT_USER }
+      : r
+    ));
+    showToast(`Reprint ${ids.length} ລາຍການ`);
+  }
+
+  return (
+    <div className="space-y-4">
+      {showModal && (
+        <PrintModal
+          rows={reprintRows}
+          onClose={() => setShowModal(false)}
+          onMarkPrinted={(ids) => { markPrinted(ids); setShowModal(false); }}
+        />
+      )}
+
+      {/* Filter */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h3 className="font-bold text-slate-700 text-sm mb-4 flex items-center gap-2">
+          <span className="w-6 h-6 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center text-xs font-black">🔍</span>
+          ຄົ້ນຫາ Serial Number
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div>
+            <label className="text-xs font-semibold text-slate-500 mb-1 block">Item Code</label>
+            <select className="inp sel text-sm" value={filters.item_code} onChange={e=>setF('item_code',e.target.value)}>
+              <option value="">-- ທັງໝົດ --</option>
+              {items.map(it=><option key={it.ItemCode} value={it.ItemCode}>{it.ItemCode} — {it.Description}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-500 mb-1 block">SN / Keyword</label>
+            <input className="inp text-sm" placeholder="ຄົ້ນຫາ SN..." value={filters.sn_keyword}
+              onChange={e=>setF('sn_keyword',e.target.value)}
+              onKeyDown={e=>e.key==='Enter'&&doSearch()}/>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-500 mb-1 block">Status</label>
+            <select className="inp sel text-sm" value={filters.status} onChange={e=>setF('status',e.target.value)}>
+              <option value="">-- ທັງໝົດ --</option>
+              <option>Generated</option><option>Printed</option><option>Void</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-500 mb-1 block">ວັນທີ ເລີ່ມ</label>
+            <input type="date" className="inp text-sm" value={filters.date_from} onChange={e=>setF('date_from',e.target.value)}/>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-500 mb-1 block">ວັນທີ ສິ້ນສຸດ</label>
+            <input type="date" className="inp text-sm" value={filters.date_to} onChange={e=>setF('date_to',e.target.value)}/>
+          </div>
+        </div>
+        <button onClick={doSearch} disabled={loading}
+          className="mt-4 px-6 py-2.5 bg-blue-600 text-white font-bold text-sm rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors flex items-center gap-2">
+          {loading ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/>ກຳລັງຄົ້ນ...</> : <>🔍 Search</>}
+        </button>
+      </div>
+
+      {/* Results */}
+      {results.length > 0 && (
+        <>
+          {/* Toolbar */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-3">
+            <div className="text-sm font-semibold text-slate-700">ພົບ {results.length} ລາຍການ — ເລືອກ {selected.size}</div>
+            <div className="flex-1"/>
+            <button onClick={()=>setSelected(new Set(results.map(r=>r.SN_ID)))}
+              className="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">ເລືອກທັງໝົດ</button>
+            <button onClick={()=>setSelected(new Set())}
+              className="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">ລ້າງ</button>
+            <button onClick={doReprint}
+              className="px-4 py-2 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 transition-colors flex items-center gap-1.5">
+              🖨️ Reprint ({selected.size})
+            </button>
+            <button onClick={doVoid}
+              className="px-4 py-2 bg-red-600 text-white text-sm font-bold rounded-xl hover:bg-red-700 transition-colors flex items-center gap-1.5">
+              🗑️ Void ({selected.size})
+            </button>
+          </div>
+          <SNTable rows={results} selectable selected={selected} onToggle={toggle} onToggleAll={toggleAll}/>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// MAIN APP
+// ─────────────────────────────────────────────────────────────
+function App() {
+  const [tab, setTab] = useState('generate');
+  const [items, setItems] = useState([]);
+  const [printQueue, setPrintQueue] = useState([]); // SN จาก Generate → Print
+  const [loadingItems, setLoadingItems] = useState(true);
+
+  useEffect(() => {
+    post('get_items', {}).then(res => {
+      if (res.status === 'ok') setItems(res.data);
+      setLoadingItems(false);
+      document.getElementById('loader').style.display = 'none';
+    }).catch(() => {
+      setLoadingItems(false);
+      document.getElementById('loader').style.display = 'none';
+    });
+  }, []);
+
+  function handleGenerated(newRows) {
+    setPrintQueue(prev => [...newRows, ...prev]);
+    setTab('print');
+    showToast(`ສ້າງ ${newRows.length} SN ສຳເລັດ — ໄປທີ່ Tab Print ເພື່ອພິມ`);
+  }
+
+  const TABS = [
+    { id:'generate', label:'⚙️ Generate SN' },
+    { id:'print',    label:`🖨️ Print${printQueue.length ? ` (${printQueue.length})` : ''}` },
+    { id:'search',   label:'🔍 Search / Reprint' },
+  ];
+
+  return (
+    <div style={{maxWidth:1400,margin:'0 auto',padding:'12px 16px 32px'}}>
+      {/* Back */}
+      <button onClick={()=>window.parent?.postMessage({type:'changePage',id:'retail'},'*')}
+        className="flex items-center gap-2 px-4 py-2 mb-4 bg-white text-emerald-700 border-2 border-emerald-600 rounded-xl font-bold text-sm hover:bg-emerald-50 transition-colors">
+        <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+        </svg>
+        ກັບຄືນ
+      </button>
+
+      {/* Header */}
+      <div className="bg-gradient-to-r from-emerald-800 to-emerald-600 rounded-2xl px-6 py-4 mb-5 flex items-center justify-between">
+        <div>
+          <p className="text-emerald-200 text-xs uppercase tracking-widest font-semibold">LTH ERP System</p>
+          <h1 className="text-white font-black text-xl flex items-center gap-2">
+            🏷️ Serial Number Management
+          </h1>
+          <p className="text-emerald-200 text-xs mt-0.5">Generate · Print · Search · Reprint</p>
+        </div>
+        <div className="text-right text-emerald-200 text-xs">
+          <div className="font-semibold">{new Date().toLocaleDateString('th-TH',{day:'2-digit',month:'long',year:'numeric'})}</div>
+          <div>User: {CURRENT_USER}</div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 mb-0">
+        {TABS.map(t=>(
+          <button key={t.id} className={`tab-btn ${tab===t.id?'active':''}`}
+            onClick={()=>setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="bg-white rounded-b-2xl rounded-tr-2xl border border-slate-200 shadow-sm p-5">
+        {tab==='generate' && <TabGenerate items={items} onGenerated={handleGenerated}/>}
+        {tab==='print'    && <TabPrint rows={printQueue} setRows={setPrintQueue}/>}
+        {tab==='search'   && <TabSearch items={items} onReprintQueue={(rows)=>{setPrintQueue(rows);setTab('print');}}/>}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

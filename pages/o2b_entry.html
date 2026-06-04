@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Online to Branch — บันทึกเคส</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body { font-family: 'IBM Plex Sans Thai', 'Noto Sans Lao', sans-serif; background:#f8fafc; }
+.toast { position:fixed; bottom:24px; right:24px; padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600; z-index:99999; animation:slideIn .3s ease; box-shadow:0 8px 24px rgba(0,0,0,.15); }
+.toast-ok  { background:#065f46; color:#fff; }
+.toast-err { background:#b91c1c; color:#fff; }
+@keyframes slideIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+.upload-zone { border:2px dashed #d1d5db; border-radius:12px; padding:2rem; text-align:center; cursor:pointer; transition:all .2s; }
+.upload-zone:hover { border-color:#059669; background:#f0fdf4; }
+.thumb-wrap { position:relative; display:inline-block; }
+.thumb-wrap .del-btn { position:absolute; top:-6px; right:-6px; background:#ef4444; color:#fff; border:none; border-radius:50%; width:20px; height:20px; font-size:11px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+input:focus, select:focus, textarea:focus { outline:none; ring:2px; border-color:#059669; box-shadow:0 0 0 3px rgba(5,150,105,.15); }
+</style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+<div class="max-w-2xl mx-auto">
+  <!-- Header -->
+  <div class="flex items-center gap-3 mb-6">
+    <button onclick="window.parent?.postMessage({type:'changePage',id:'o2b_choice'},'*')"
+      class="p-2 rounded-xl hover:bg-gray-100 text-gray-500 transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+      </svg>
+    </button>
+    <div>
+      <h1 class="text-xl font-bold text-gray-800">ບັນທຶກເຄດ Online → Branch</h1>
+      <p class="text-sm text-gray-500">ໃສ່ຂໍ້ມູນລູກຄ້າທີ່ຈະໄປຮັບບໍລິການສາຂາ</p>
+    </div>
+  </div>
+
+  <!-- Form Card -->
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-4">
+    <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4">ຂໍ້ມູນລູກຄ້າ</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-gray-600 mb-1">ຊື່ລູກຄ້າ <span class="text-red-500">*</span></label>
+        <input id="inp-name" type="text" placeholder="ທ້າວ / ນາງ ຊື່-ນາມສະກຸນ"
+          class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm transition">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">ເບີໂທ</label>
+        <input id="inp-phone" type="text" placeholder="020-XXXX-XXXX"
+          class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm transition">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">ສາຂາທີ່ນັດ <span class="text-red-500">*</span></label>
+        <select id="inp-branch" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm transition">
+          <option value="">-- ເລືອກສາຂາ --</option>
+          <option value="LTH Dongdok">LTH DPL</option>
+          <option value="LTH Dongpalane">SMS DPL</option>
+          <option value="SMS Dongpalane">LTH DD</option>
+          <option value="Mango Dongpalane">LTH BCP</option>
+          <option value="LTH Thakhek">MP DPL</option>
+          <option value="LTH Savannakhet">LTH LPB</option>
+          <option value="LTH Paksane">LTH SVK</option>
+          <option value="LTH Paksane">LTH PH</option>
+          <option value="LTH Paksane">LTH KT</option>
+        </select>
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-gray-600 mb-1">ສິນຄ້າທີ່ສົນໃຈ</label>
+        <input id="inp-product" type="text" placeholder="ເຊັ່ນ Samsung Galaxy S26 Ultra 256GB Black"
+          class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm transition">
+      </div>
+    </div>
+  </div>
+
+  <!-- Visit Type -->
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-4">
+    <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4">ປະເພດການເຂົ້າສາຂາ</h2>
+    <div class="grid grid-cols-2 gap-3">
+      <div id="opt-deposit" onclick="setVisit('Deposit')"
+        class="border-2 border-emerald-500 bg-emerald-50 rounded-xl p-4 cursor-pointer transition text-center">
+        <div class="text-2xl mb-1">🧾</div>
+        <div class="font-semibold text-emerald-700">Deposit</div>
+        <div class="text-xs text-emerald-600 mt-1">ຊໍາລະເງິນມັດຈໍາແລ້ວ</div>
+      </div>
+      <div id="opt-walkin" onclick="setVisit('Walk-in')"
+        class="border-2 border-gray-200 bg-gray-50 rounded-xl p-4 cursor-pointer transition text-center">
+        <div class="text-2xl mb-1">🚶</div>
+        <div class="font-semibold text-gray-600">Walk-in</div>
+        <div class="text-xs text-gray-500 mt-1">ຊໍາລະທີ່ສາຂາ</div>
+      </div>
+    </div>
+    <!-- Deposit amount (conditional) -->
+    <div id="deposit-row" class="mt-4">
+      <label class="block text-sm font-medium text-gray-600 mb-1">ຍອດມັດຈໍາ (ກີບ)</label>
+      <input id="inp-deposit" type="number" placeholder="0" value=""
+        class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm transition">
+    </div>
+  </div>
+
+  <!-- Image Upload -->
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-4">
+    <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4">ແນບຮູບພາບ</h2>
+    <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+      <div class="text-3xl mb-2">📎</div>
+      <p class="text-sm text-gray-500">ກົດເພື່ອເລືອກຮູບ ຫຼື ລາກໄຟລ໌ມາວາງ</p>
+      <p class="text-xs text-gray-400 mt-1">ຮອງຮັບ JPG, PNG, HEIC — ສູງສຸດ 10MB ຕໍ່ຮູບ</p>
+    </div>
+    <input id="file-input" type="file" multiple accept="image/*,image/heic" class="hidden" onchange="handleFiles(this.files)">
+    <div id="thumb-grid" class="flex flex-wrap gap-3 mt-3"></div>
+    <div id="file-list" class="hidden"></div><!-- hidden store File objects -->
+  </div>
+
+  <!-- Remark -->
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
+    <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-4">ໝາຍເຫດ</h2>
+    <textarea id="inp-remark" rows="3" placeholder="ຂໍ້ມູນເພີ່ມເຕີມ ເຊັ່ນ ສີທີ່ຕ້ອງການ, ເວລາທີ່ສະດວກ..."
+      class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm resize-none transition"></textarea>
+  </div>
+
+  <!-- Buttons -->
+  <div class="flex gap-3 justify-end">
+    <button onclick="clearForm()"
+      class="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition">
+      ລ້າງຂໍ້ມູນ
+    </button>
+    <button id="submit-btn" onclick="submitOrder()"
+      class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+      </svg>
+      ບັນທຶກ ແລະ ສົ່ງສາຂາ
+    </button>
+  </div>
+</div>
+
+<script>
+const API = '../api/api_o2b.php';
+let currentVisit = 'Deposit';
+let uploadedFiles = []; // { file: File, type: string, preview: string }
+
+// ── Read user from localStorage (same as ERP) ──────────────
+function getCurrentUser() {
+  try { return JSON.parse(localStorage.getItem('lth_erp_user')) || {}; } catch(e) { return {}; }
+}
+
+// ── Visit type toggle ─────────────────────────────────────
+function setVisit(v) {
+  currentVisit = v;
+  const d = document.getElementById('opt-deposit');
+  const w = document.getElementById('opt-walkin');
+  const dr = document.getElementById('deposit-row');
+  if (v === 'Deposit') {
+    d.className = 'border-2 border-emerald-500 bg-emerald-50 rounded-xl p-4 cursor-pointer transition text-center';
+    w.className = 'border-2 border-gray-200 bg-gray-50 rounded-xl p-4 cursor-pointer transition text-center';
+    dr.style.display = '';
+  } else {
+    d.className = 'border-2 border-gray-200 bg-gray-50 rounded-xl p-4 cursor-pointer transition text-center';
+    w.className = 'border-2 border-blue-500 bg-blue-50 rounded-xl p-4 cursor-pointer transition text-center';
+    dr.style.display = 'none';
+    document.getElementById('inp-deposit').value = '';
+  }
+}
+
+// ── Image handling ────────────────────────────────────────
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    if (uploadedFiles.length >= 8) { showToast('ສູງສຸດ 8 ຮູບ', 'err'); return; }
+    if (file.size > 10 * 1024 * 1024) { showToast('ຮູບ ' + file.name + ' ໃຫຍ່ເກີນ 10MB', 'err'); return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      const idx = uploadedFiles.length;
+      uploadedFiles.push({ file, type: guessType(file.name), preview: e.target.result });
+      renderThumbs();
+    };
+    reader.readAsDataURL(file);
+  });
+  // Reset input so same file can be re-selected
+  document.getElementById('file-input').value = '';
+}
+
+function guessType(name) {
+  const n = name.toLowerCase();
+  if (n.includes('slip') || n.includes('payment') || n.includes('transfer')) return 'slip';
+  if (n.includes('product') || n.includes('item') || n.includes('phone')) return 'product';
+  return 'other';
+}
+
+const typeLabel = { slip:'ສລິບ', product:'ສິນຄ້າ', other:'ອື່ນໆ' };
+const typeColor = { slip:'bg-emerald-100 text-emerald-700', product:'bg-blue-100 text-blue-700', other:'bg-gray-100 text-gray-600' };
+
+function renderThumbs() {
+  const grid = document.getElementById('thumb-grid');
+  grid.innerHTML = '';
+  uploadedFiles.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'thumb-wrap';
+    div.innerHTML = `
+      <div class="w-20 h-20 rounded-xl overflow-hidden border border-gray-200 relative group">
+        <img src="${item.preview}" class="w-full h-full object-cover">
+        <div class="absolute inset-x-0 bottom-0 flex justify-center pb-1">
+          <select onchange="uploadedFiles[${i}].type=this.value" class="text-xs rounded-md px-1 py-0.5 border-0 bg-black/50 text-white cursor-pointer">
+            <option value="slip"    ${item.type==='slip'   ?'selected':''}>ສລິບ</option>
+            <option value="product" ${item.type==='product'?'selected':''}>ສິນຄ້າ</option>
+            <option value="other"   ${item.type==='other'  ?'selected':''}>ອື່ນໆ</option>
+          </select>
+        </div>
+      </div>
+      <button class="del-btn" onclick="removeFile(${i})">✕</button>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function removeFile(idx) {
+  uploadedFiles.splice(idx, 1);
+  renderThumbs();
+}
+
+// ── Drag & drop support ───────────────────────────────────
+const uploadZone = document.querySelector('.upload-zone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.borderColor='#059669'; });
+uploadZone.addEventListener('dragleave', () => { uploadZone.style.borderColor=''; });
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.style.borderColor=''; handleFiles(e.dataTransfer.files); });
+
+// ── Submit ────────────────────────────────────────────────
+async function submitOrder() {
+  const name   = document.getElementById('inp-name').value.trim();
+  const branch = document.getElementById('inp-branch').value;
+  if (!name)   { showToast('ກະລຸນາໃສ່ຊື່ລູກຄ້າ', 'err'); return; }
+  if (!branch) { showToast('ກະລຸນາເລືອກສາຂາ', 'err'); return; }
+
+  const user = getCurrentUser();
+  if (!user.id) { showToast('ບໍ່ພົບຂໍ້ມູນ User — ກະລຸນາ Login ໃໝ່', 'err'); return; }
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'ກຳລັງບັນທຶກ...';
+
+  const fd = new FormData();
+  fd.append('action',         'create');
+  fd.append('customer_name',  name);
+  fd.append('phone',          document.getElementById('inp-phone').value.trim());
+  fd.append('branch_code',    branch);
+  fd.append('product_name',   document.getElementById('inp-product').value.trim());
+  fd.append('visit_type',     currentVisit);
+  fd.append('deposit_amount', currentVisit === 'Deposit' ? (document.getElementById('inp-deposit').value || 0) : 0);
+  fd.append('remark',         document.getElementById('inp-remark').value.trim());
+  fd.append('created_by',     user.id);
+
+  uploadedFiles.forEach((item, i) => {
+    fd.append('images[]',      item.file);
+    fd.append('image_types[]', item.type);
+  });
+
+  try {
+    const res  = await fetch(API, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.status === 'success') {
+      showToast('ບັນທຶກສຳເລັດ — ' + data.order_code, 'ok');
+      clearForm();
+    } else {
+      showToast(data.message || 'ເກີດຂໍ້ຜິດພາດ', 'err');
+    }
+  } catch(e) {
+    showToast('ເຊື່ອມຕໍ່ Server ບໍ່ໄດ້', 'err');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg> ບັນທຶກ ແລະ ສົ່ງສາຂາ';
+  }
+}
+
+function clearForm() {
+  ['inp-name','inp-phone','inp-product','inp-deposit','inp-remark'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value = '';
+  });
+  document.getElementById('inp-branch').value = '';
+  uploadedFiles = [];
+  renderThumbs();
+  setVisit('Deposit');
+}
+
+// ── Toast ─────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type = 'ok') {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  clearTimeout(toastTimer);
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = (type === 'ok' ? '✓ ' : '✕ ') + msg;
+  document.body.appendChild(el);
+  toastTimer = setTimeout(() => el.remove(), 3500);
+}
+</script>
+</body>
+</html>

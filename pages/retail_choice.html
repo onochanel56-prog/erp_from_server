@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="lo">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Retail Selection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      body { font-family: "IBM Plex Sans Thai", "Noto Sans Lao", sans-serif; }
+      .view { display: none; }
+      .view.active { display: block; }
+      /* toast */
+      .toast { position:fixed; bottom:24px; right:24px; padding:12px 20px; border-radius:12px; font-size:13px; font-weight:600; z-index:9999; animation:slideIn .3s ease; box-shadow:0 8px 24px rgba(0,0,0,.15); }
+      .toast-ok  { background:#065f46; color:#fff; }
+      .toast-err { background:#b91c1c; color:#fff; }
+      @keyframes slideIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+      /* upload zone */
+      .upload-zone { border:2px dashed #d1d5db; border-radius:12px; padding:1.5rem; text-align:center; cursor:pointer; transition:all .2s; }
+      .upload-zone:hover { border-color:#059669; background:#f0fdf4; }
+      /* order row */
+      .order-row { cursor:pointer; transition:background .15s; }
+      .order-row:hover { background:#f0fdf4; }
+      /* modal */
+      .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1000; display:flex; align-items:center; justify-content:center; padding:1rem; }
+      .modal-box { background:#fff; border-radius:20px; width:100%; max-width:520px; max-height:85vh; overflow-y:auto; padding:1.5rem; }
+    </style>
+  </head>
+
+  <body class="bg-gray-50 min-h-screen">
+
+    <!-- ═══════════════════════════════════════════════════════
+         VIEW 1 : RETAIL CHOICE  (หน้าเมนูหลัก เหมือนเดิม)
+    ═══════════════════════════════════════════════════════ -->
+    <div id="view-choice" class="view active p-8 flex items-center justify-center min-h-screen">
+      <div class="max-w-7xl w-full mx-auto">
+        <div class="text-center mb-12">
+          <h1 class="text-3xl font-bold text-gray-800 mb-2">ກະລຸນາເລືອກລາຍງານທີ່ຕ້ອງການເບິ່ງ</h1>
+          <p class="text-gray-500">ເລືອກເມນູດ້ານລຸ່ມເພື່ອເບິ່ງຂໍ້ມູນ</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 px-4 justify-center">
+
+          <!-- Stock Inventory -->
+          <div onclick="window.parent.postMessage({type:'changePage',id:'stock'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-emerald-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center">
+            <div class="w-24 h-24 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-emerald-600 transition-colors">Stock Inventory</h2>
+            <p class="text-gray-500">ກວດເຊັກຈຳນວນສິນຄ້າໃນສາງ</p>
+          </div>
+
+          <!-- Sell Out -->
+          <div id="sellout-card" onclick="window.parent.postMessage({type:'changePage',id:'sellout'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-emerald-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center">
+            <div class="w-24 h-24 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-emerald-600 transition-colors">Sell Out Report</h2>
+            <p class="text-gray-500">ເບິ່ງລາຍງານການຂາຍອອກ</p>
+          </div>
+
+          <!-- Training Audit -->
+          <div onclick="window.parent.postMessage({type:'changePage',id:'training_audit'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-emerald-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center">
+            <div class="w-24 h-24 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-emerald-600 transition-colors">Training Audit</h2>
+            <p class="text-gray-500">ແບບຟອມກວດກາ ແລະ ປະເມີນຜົນ</p>
+          </div>
+
+          <!-- QSC -->
+          <a id="qscBtn" class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-emerald-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center block">
+            <div class="w-24 h-24 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-emerald-600 transition-colors">QSC</h2>
+            <p class="text-gray-500">ແບບຟອມກວດກາມາດຕະຖານສາຂາ</p>
+          </a>
+
+          <!-- ລົງຄິວຊ່າງ -->
+          <div onclick="window.parent.postMessage({type:'changePage',id:'air_booking'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-cyan-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center">
+            <div class="w-24 h-24 bg-cyan-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-cyan-600" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-cyan-600 transition-colors">ລົງຄິວຊ່າງ</h2>
+            <p class="text-gray-500">Installation Booking</p>
+          </div>
+
+          <!-- ລົງຄິວສາງ -->
+          <div onclick="window.parent.postMessage({type:'changePage',id:'wh_booking'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-blue-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center">
+            <div class="w-24 h-24 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-blue-600 transition-colors">ລົງຄິວສາງ</h2>
+            <p class="text-gray-500">Warehouse Booking</p>
+          </div>
+
+          <!-- Daily Checklist -->
+          <a id="dailyBtn" class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-emerald-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center block">
+            <div class="w-24 h-24 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-emerald-600 transition-colors">Daily Checklist</h2>
+            <p class="text-gray-500">ແບບຟອມກວດກາປະຈຳວັນ</p>
+          </a>
+
+          <!-- Customer Feedback -->
+          <a onclick="window.parent.postMessage({type:'changePage',id:'customer_feedback'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-emerald-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center block">
+            <div class="w-24 h-24 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-emerald-600 transition-colors">Customer Feedback</h2>
+            <p class="text-gray-500">ແບບຟອມຮັບຄຳຕິຊົມຈາກລູກຄ້າ</p>
+          </a>
+
+          <!-- Monthly Sales Analysis -->
+          <a onclick="window.parent.postMessage({type:'changePage',id:'monthly_sales_analysis'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-fuchsia-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center block">
+            <div class="w-24 h-24 bg-fuchsia-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-fuchsia-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-fuchsia-600 transition-colors">Monthly Sales Analysis</h2>
+            <p class="text-gray-500">ວິເຄາະຍອດຂາຍປະຈຳເດືອນ</p>
+          </a>
+
+          <!-- ✅ Online to Branch — NEW -->
+          <div onclick="window.parent.postMessage({type:'changePage',id:'o2b_choice'},'*')"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-violet-500 hover:shadow-xl cursor-pointer transition-all duration-300 text-center">
+            <div class="w-24 h-24 bg-violet-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-violet-600 transition-colors">Online to Branch</h2>
+            <p class="text-gray-500">ບັນທຶກ ແລະ ຈັດການລູກຄ້າ Online</p>
+          </div>
+
+          <!-- Admin CE -->
+          <a id="adminCeBtn" style="display:none"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-emerald-600 hover:shadow-xl cursor-pointer transition-all duration-300 text-center block">
+            <div class="w-24 h-24 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-emerald-700 transition-colors">Admin Clearance CE</h2>
+            <p class="text-gray-500">ຈັດການລາຍການ Catalog CE</p>
+          </a>
+
+          <!-- Admin IM -->
+          <a id="adminImBtn" style="display:none"
+            class="group bg-white p-12 rounded-3xl shadow-sm border-2 border-transparent hover:border-blue-600 hover:shadow-xl cursor-pointer transition-all duration-300 text-center block">
+            <div class="w-24 h-24 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
+              <svg class="w-12 h-12 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2 group-hover:text-blue-700 transition-colors">Admin Clearance IM</h2>
+            <p class="text-gray-500">ຈັດການລາຍການ Catalog IM</p>
+          </a>
+
+        </div>
+      </div>
+    </div><!-- /view-choice -->
+
+
+    <!-- Views 2–4 (O2B) ย้ายออกไปเป็นไฟล์แยก: o2b_choice.html -->
+
+    <!-- ═══════════════════════════════════════════════════════
+         SCRIPTS
+    ═══════════════════════════════════════════════════════ -->
+    <script>
+    // ── Current user ──────────────────────────────────────
+    function getUser() {
+      try { return JSON.parse(localStorage.getItem('lth_erp_user')) || {}; }
+      catch(e) { return {}; }
+    }
+    // (O2B entry/branch functions removed — moved to o2b_entry.html / o2b_branch.html)
+
+    // ═══════════════════════════════════════════════════════
+    //  ORIGINAL retail_choice.html LOGIC (role/permission)
+    // ═══════════════════════════════════════════════════════
+    document.addEventListener('DOMContentLoaded', function () {
+      const savedUser  = localStorage.getItem('lth_erp_user');
+      const dailyBtn   = document.getElementById('dailyBtn');
+      const qscBtn     = document.getElementById('qscBtn');
+      const selloutCard = document.getElementById('sellout-card');
+      const adminCeBtn = document.getElementById('adminCeBtn');
+      const adminImBtn = document.getElementById('adminImBtn');
+      const v = new Date().getTime();
+
+      if (!savedUser) return;
+      try {
+        const user   = JSON.parse(savedUser);
+        const roleId = user.roleId   ? user.roleId.trim().toLowerCase()   : '';
+        const pos    = user.position ? user.position.trim().toLowerCase() : '';
+        const dept   = user.department ? user.department.trim().toLowerCase() : '';
+
+        if (roleId === 'management' || roleId === 'admin') {
+          if (selloutCard) selloutCard.style.display = 'block';
+          if (adminCeBtn) { adminCeBtn.style.display='block'; adminCeBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbwVlR9YyCDn5d17sv1UumUVgixIRQkzuV86bbjnD8t5ffBRsS5ns-fDsqnM2ewMtTyYeQ/exec?page=admin&v='+v; }
+          if (adminImBtn) { adminImBtn.style.display='block'; adminImBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbxxuqj12b_kS8zEr7A72pcfqf1UBkbR_0mBqQTfBzuekQwDyjq4VdZQjDye4xMS1UCX/exec?page=admin&v='+v; }
+          if (dailyBtn)   { dailyBtn.style.display='block';   dailyBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbzLCnHy_skHg8uZF7k7S_ESuLXi_v5ro3aRBRp-BDn10w8p_YJ1nth8WpZQ8f1IczY-/exec?page=admin&v='+v; }
+          if (qscBtn)     { qscBtn.style.display='block';     qscBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbz_VVIjzaVEApJ0jZGtiR-nvWgpp9wDYMs8tfr66dIm-XtU1gvAEjT7ECS4SxfCsSBiCg/exec?page=admin&v='+v; }
+          return;
+        }
+
+        if (roleId === 'staff' && selloutCard) selloutCard.style.display = 'none';
+
+        if (dept === 'product department' && roleId === 'mgr' && pos === 'product manager') {
+          if (selloutCard) selloutCard.style.display = 'block';
+          if (dailyBtn) dailyBtn.style.display = 'none';
+          if (qscBtn)   qscBtn.style.display   = 'none';
+          return;
+        }
+
+        if (dept === 'retail department') {
+          if (roleId==='mgr' || pos==='assistant retail manager' || pos==='retail supervisor' || pos==='product trainer') {
+            if (adminCeBtn) { adminCeBtn.style.display='block'; adminCeBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbwVlR9YyCDn5d17sv1UumUVgixIRQkzuV86bbjnD8t5ffBRsS5ns-fDsqnM2ewMtTyYeQ/exec?page=admin&v='+v; }
+            if (adminImBtn) { adminImBtn.style.display='block'; adminImBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbxxuqj12b_kS8zEr7A72pcfqf1UBkbR_0mBqQTfBzuekQwDyjq4VdZQjDye4xMS1UCX/exec?page=admin&v='+v; }
+            if (dailyBtn)   { dailyBtn.style.display='block';   dailyBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbzLCnHy_skHg8uZF7k7S_ESuLXi_v5ro3aRBRp-BDn10w8p_YJ1nth8WpZQ8f1IczY-/exec?page=admin&v='+v; }
+            if (qscBtn)     { qscBtn.style.display='block';     qscBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbz_VVIjzaVEApJ0jZGtiR-nvWgpp9wDYMs8tfr66dIm-XtU1gvAEjT7ECS4SxfCsSBiCg/exec?page=admin&v='+v; }
+          } else if (pos==='showroom manager' || pos==='assistant showroom manager') {
+            if (dailyBtn) { dailyBtn.style.display='block'; dailyBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbzLCnHy_skHg8uZF7k7S_ESuLXi_v5ro3aRBRp-BDn10w8p_YJ1nth8WpZQ8f1IczY-/exec?v='+v; }
+            if (qscBtn)   { qscBtn.style.display='block';   qscBtn.onclick=()=>location.href='https://script.google.com/macros/s/AKfycbz_VVIjzaVEApJ0jZGtiR-nvWgpp9wDYMs8tfr66dIm-XtU1gvAEjT7ECS4SxfCsSBiCg/exec?v='+v; }
+          } else {
+            if (dailyBtn) dailyBtn.style.display = 'none';
+            if (qscBtn)   qscBtn.style.display   = 'none';
+          }
+        } else {
+          if (dailyBtn) dailyBtn.style.display = 'none';
+          if (qscBtn)   qscBtn.style.display   = 'none';
+        }
+      } catch(e) { console.error('Error processing user data:', e); }
+    });
+
+    // (Auto-refresh removed — branch view now in o2b_branch.html)
+    </script>
+  </body>
+</html>

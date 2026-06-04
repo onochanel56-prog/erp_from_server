@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="lo">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Personal KPI History - LTH ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet"/>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily:{ sans:['"Noto Sans Lao"','sans-serif'] },
+            colors:{ emerald:{50:'#ecfdf5',100:'#d1fae5',500:'#10b981',600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b'} },
+          },
+        },
+      };
+    </script>
+    <style>
+      body{font-family:'Noto Sans Lao',sans-serif;background-color:#f9fafb;}
+      .select-field{width:100%;padding:6px 8px;border:1px solid #d1fae5;border-radius:8px;outline:none;font-size:12px;background:#fff;}
+      .select-field:focus{border-color:#10b981;box-shadow:0 0 0 2px rgba(16,185,129,.2);}
+      .textarea-field{width:100%;padding:6px;border:1px solid #e5e7eb;border-radius:6px;outline:none;min-height:56px;font-size:12px;resize:vertical;}
+      table th{background-color:#059669;color:white;padding:8px;font-weight:600;border:1px solid #047857;font-size:11px;text-align:center;}
+      table td{border:1px solid #e5e7eb;padding:6px;vertical-align:top;background:white;font-size:12px;}
+      .loader-spinner{border:4px solid #f3f3f3;border-top:4px solid #10b981;border-radius:50%;width:28px;height:28px;animation:spin 1s linear infinite;}
+      @keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+      @keyframes slideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+      @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+    </style>
+  </head>
+  <body class="text-gray-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useCallback } = React;
+
+      const CUR_YEAR = new Date().getFullYear();
+      const YEAR_OPTIONS = Array.from({length:6},(_,i)=>CUR_YEAR-2+i);
+
+      const PERIOD_MAP = {
+        '1st_half': '1st Half',
+        '2nd_half': '2nd Half',
+        'full_year': 'Full Year',
+      };
+
+      const STATUS_LABELS = {
+        draft:'ຮ່າງ',
+        pending_mgr:'ລໍຖ້າ MGR',
+        mgr_revision:'ແກ້ໄຂ',
+        pending_ceo:'ລໍຖ້າ CEO',
+        completed:'ສຳເລັດ ✅',
+      };
+
+      const STATUS_COLORS = {
+        draft:'bg-gray-100 text-gray-600 border-gray-300',
+        pending_mgr:'bg-yellow-50 text-yellow-700 border-yellow-300',
+        mgr_revision:'bg-orange-50 text-orange-700 border-orange-300',
+        pending_ceo:'bg-blue-50 text-blue-700 border-blue-300',
+        completed:'bg-emerald-50 text-emerald-700 border-emerald-300',
+      };
+
+      function getGradeInfo(score) {
+        const s = parseFloat(score)||0;
+        if(s>=95)    return {label:'Excellent',color:'text-emerald-700 font-black',bg:'bg-emerald-50'};
+        if(s>=88.35) return {label:'Good',     color:'text-blue-700 font-black',   bg:'bg-blue-50'};
+        if(s>=81.65) return {label:'Fair',     color:'text-cyan-700 font-black',   bg:'bg-cyan-50'};
+        if(s>=75)    return {label:'Poor',     color:'text-orange-600 font-black', bg:'bg-orange-50'};
+        return              {label:'Fail',     color:'text-red-600 font-black',    bg:'bg-red-50'};
+      }
+
+      // Toast
+      const Toast = ({toast}) => {
+        if(!toast.show) return null;
+        const c={success:'bg-emerald-700',error:'bg-red-700',info:'bg-blue-700'};
+        return(
+          <div style={{animation:'slideUp .3s ease'}}
+            className={`fixed bottom-6 right-6 z-[200] px-5 py-3.5 rounded-2xl shadow-2xl font-bold text-sm flex items-center gap-2.5 text-white ${c[toast.type]||c.info}`}>
+            {toast.type==='success'?'✅':toast.type==='error'?'❌':'ℹ️'} {toast.message}
+          </div>
+        );
+      };
+
+      const ConfirmDialog = ({dialog, onConfirm, onCancel}) => {
+        if(!dialog?.isOpen) return null;
+        const colors={danger:'bg-red-600 hover:bg-red-700',success:'bg-emerald-600 hover:bg-emerald-700',info:'bg-blue-600 hover:bg-blue-700'};
+        return(
+          <div style={{animation:'fadeIn .2s ease'}} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+              <h3 className="text-lg font-black text-gray-800 text-center mb-2">{dialog.title}</h3>
+              {dialog.body&&<p className="text-sm text-gray-500 text-center mb-4">{dialog.body}</p>}
+              <div className="flex gap-3 mt-4">
+                <button onClick={onCancel} className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl">ຍົກເລີກ</button>
+                <button onClick={onConfirm} className={`flex-1 py-2.5 text-white font-bold rounded-xl ${colors[dialog.type]||colors.info}`}>{dialog.confirmLabel||'ຢືນຢັນ'}</button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const CommentModal = ({isOpen,title,onConfirm,onCancel,defaultComment=''}) => {
+        const [txt,setTxt]=useState(defaultComment);
+        useEffect(()=>{if(isOpen)setTxt(defaultComment);},[isOpen]);
+        if(!isOpen) return null;
+        return(
+          <div style={{animation:'fadeIn .2s ease'}} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+              <h3 className="text-base font-black text-gray-800 mb-3">{title}</h3>
+              <textarea className="textarea-field border-gray-300 min-h-[80px]" placeholder="ຄຳເຫັນ (ຖ້າມີ)..."
+                value={txt} onChange={e=>setTxt(e.target.value)} autoFocus/>
+              <div className="flex gap-3 mt-4">
+                <button onClick={onCancel} className="flex-1 py-2.5 bg-gray-100 text-gray-700 font-bold rounded-xl">ຍົກເລີກ</button>
+                <button onClick={()=>onConfirm(txt)} className="flex-1 py-2.5 bg-emerald-600 text-white font-bold rounded-xl">ຢືນຢັນ</button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // ── Detail Modal ───────────────────────────────────────────────
+      const DetailModal = ({record, items, logs, onClose}) => {
+        if(!record) return null;
+        const gradeInfo = getGradeInfo(record.total_score);
+        const p1_1 = items?.['1.1']||[];
+        const p1_2 = items?.['1.2']||[];
+        const p1_3 = items?.['1.3']||[];
+        const p2   = items?.['2']  ||[];
+        const allP1=[...p1_1,...p1_2,...p1_3];
+        const p1Max=allP1.reduce((s,r)=>s+(parseFloat(r.max_score)||0),0);
+        const p1Act=allP1.reduce((s,r)=>s+(parseFloat(r.actual_score)||0),0);
+        const p2Max=p2.reduce((s,r)=>s+(parseFloat(r.max_score)||0),0);
+        const p2Act=p2.reduce((s,r)=>s+(parseFloat(r.actual_score)||0),0);
+
+        const SectionTable=({title,rows,isPart2=false})=>(
+          <div className="mb-4">
+            <div className="bg-emerald-600 text-white px-3 py-1.5 text-xs font-bold rounded-t-lg">{title}</div>
+            <div className="overflow-x-auto border border-emerald-100 rounded-b-lg">
+              <table className="w-full text-xs">
+                <thead>
+                  {isPart2?(
+                    <tr>
+                      <th className="text-left px-2" width="30%">Objective</th>
+                      <th className="text-left px-2" width="25%">Target</th>
+                      <th width="8%">Max</th>
+                      <th width="8%">Actual</th>
+                      <th width="8%">%</th>
+                      <th className="text-left px-2">ໝາຍເຫດ</th>
+                    </tr>
+                  ):(
+                    <tr>
+                      <th className="text-left px-2" width="28%">ຫົວຂໍ້</th>
+                      <th width="5%">Exp</th>
+                      <th width="5%">Act</th>
+                      <th width="8%">Max</th>
+                      <th width="8%">Score</th>
+                      <th className="text-left px-2">ໝາຍເຫດ</th>
+                    </tr>
+                  )}
+                </thead>
+                <tbody>
+                  {rows.length===0&&(
+                    <tr><td colSpan={6} className="text-center py-3 text-gray-400">ບໍ່ມີຂໍ້ມູນ</td></tr>
+                  )}
+                  {rows.map((r,i)=>{
+                    const maxN=parseFloat(r.max_score)||0;
+                    const actN=parseFloat(r.actual_score)||0;
+                    const pct=maxN>0?Math.min(100,(actN/maxN)*100):0;
+                    return(
+                      <tr key={i} className="hover:bg-emerald-50/30">
+                        {isPart2?(
+                          <>
+                            <td className="font-bold text-blue-900 px-2">{r.title}</td>
+                            <td className="text-gray-500 px-2 text-[10px]">{r.expected_result}</td>
+                            <td className="text-center font-bold">{maxN.toFixed(1)}</td>
+                            <td className="text-center font-bold text-blue-700">{actN.toFixed(1)}</td>
+                            <td className="text-center font-bold">{pct.toFixed(1)}%</td>
+                            <td className="text-gray-500 px-2 text-[10px]">{r.remark}</td>
+                          </>
+                        ):(
+                          <>
+                            <td className="font-bold text-emerald-900 px-2">{r.title}</td>
+                            <td className="text-center">{r.expect_level}</td>
+                            <td className="text-center font-bold text-blue-600">{r.actual_level||'—'}</td>
+                            <td className="text-center">{maxN.toFixed(1)}</td>
+                            <td className="text-center font-bold text-emerald-700">{actN.toFixed(1)}</td>
+                            <td className="text-gray-500 px-2 text-[10px]">{r.remark}</td>
+                          </>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+
+        return(
+          <div style={{animation:'fadeIn .2s ease'}} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[50] flex items-start justify-center p-4 overflow-y-auto">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl my-4">
+              {/* Header */}
+              <div className="bg-emerald-700 text-white p-4 rounded-t-2xl flex items-center justify-between">
+                <div>
+                  <h2 className="font-black text-lg">📊 {record.emp_name} <span className="font-normal text-emerald-200 text-sm">[{record.emp_id}]</span></h2>
+                  <p className="text-emerald-200 text-sm">{PERIOD_MAP[record.eval_period]||record.eval_period} · {record.eval_year} · {record.position||record.department}</p>
+                </div>
+                <button onClick={onClose} className="bg-white/20 hover:bg-white/30 text-white font-black px-3 py-1 rounded-xl">✕ ປິດ</button>
+              </div>
+              <div className="p-4">
+                {/* Score summary */}
+                <div className={`flex flex-wrap gap-3 items-center mb-4 p-3 rounded-xl border-2 ${gradeInfo.bg} border-current`}>
+                  <div className="text-sm"><span className="text-gray-500">Part1:</span> <span className="font-black text-emerald-700">{parseFloat(record.comp_score_100||0).toFixed(2)}%</span></div>
+                  <div className="text-gray-400">×{((record.comp_weight||0)*100).toFixed(0)}%</div>
+                  <div className="text-sm"><span className="text-gray-500">Part2:</span> <span className="font-black text-blue-700">{parseFloat(record.obj_score_100||0).toFixed(2)}%</span></div>
+                  <div className="text-gray-400">×{((record.obj_weight||0)*100).toFixed(0)}%</div>
+                  <div className="text-sm font-black">→</div>
+                  <div className={`text-xl font-black ${gradeInfo.color}`}>{parseFloat(record.total_score||0).toFixed(2)}%</div>
+                  <div className={`text-sm font-black px-2 py-0.5 rounded-lg ${gradeInfo.color} ${gradeInfo.bg}`}>{gradeInfo.label}</div>
+                  <div className={`ml-auto px-3 py-1 rounded-xl text-xs font-bold border ${STATUS_COLORS[record.status]||'bg-gray-100'}`}>
+                    {STATUS_LABELS[record.status]||record.status}
+                  </div>
+                </div>
+
+                {/* Items */}
+                {p1_1.length>0&&<SectionTable title="Part 1.1 — Core Competency" rows={p1_1}/>}
+                {p1_2.length>0&&<SectionTable title="Part 1.2 — Functional Competency" rows={p1_2}/>}
+                {p1_3.length>0&&<SectionTable title="Part 1.3 — Leadership Competency" rows={p1_3}/>}
+                {p2.length>0  &&<SectionTable title="Part 2 — Objectives / KPI Targets" rows={p2} isPart2={true}/>}
+
+                {/* Comments */}
+                {(record.mgr_comment||record.ceo_comment)&&(
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                    {record.mgr_comment&&<div className="bg-orange-50 border border-orange-200 rounded-xl p-3">
+                      <p className="text-xs font-bold text-orange-700 mb-1">💬 ຄຳເຫັນ MGR</p>
+                      <p className="text-sm text-gray-700">{record.mgr_comment}</p>
+                    </div>}
+                    {record.ceo_comment&&<div className="bg-yellow-50 border border-yellow-200 rounded-xl p-3">
+                      <p className="text-xs font-bold text-yellow-700 mb-1">👑 ຄຳເຫັນ CEO</p>
+                      <p className="text-sm text-gray-700">{record.ceo_comment}</p>
+                    </div>}
+                  </div>
+                )}
+
+                {/* Audit log */}
+                {logs&&logs.length>0&&(
+                  <div className="mt-4">
+                    <p className="text-xs font-bold text-gray-500 mb-2">📋 Workflow Log</p>
+                    <div className="space-y-1">
+                      {logs.map((l,i)=>(
+                        <div key={i} className="flex items-center gap-2 text-xs bg-gray-50 rounded-lg px-3 py-1.5 border border-gray-100">
+                          <span className="text-gray-400">{l.created_at?.substring(0,16)}</span>
+                          <span className="font-bold text-gray-600">{l.actor_name||l.actor_id}</span>
+                          <span className="text-gray-400">→</span>
+                          <span className={`font-bold px-1.5 py-0.5 rounded ${STATUS_COLORS[l.to_status]||''}`}>{STATUS_LABELS[l.to_status]||l.to_status}</span>
+                          {l.comment&&<span className="text-gray-500 truncate max-w-[200px]">"{l.comment}"</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // ══════════════════════════════════════════════════════════════
+      // MAIN APP
+      // ══════════════════════════════════════════════════════════════
+      const App = () => {
+        const savedUser = JSON.parse(localStorage.getItem('lth_erp_user')||'{}');
+        const myRole    = (savedUser.roleId||savedUser.role||'').toLowerCase();
+        const isCeo     = myRole==='management';
+        const isMgr     = isCeo||myRole==='mgr'||myRole==='manager';
+
+        // Filters
+        const [filterYear,   setFilterYear]   = useState('');
+        const [filterPeriod, setFilterPeriod] = useState('');
+        const [filterStatus, setFilterStatus] = useState('');
+        const [filterDept,   setFilterDept]   = useState('');
+
+        // Data
+        const [records, setRecords]       = useState([]);
+        const [loading, setLoading]       = useState(false);
+        const [page,    setPage]          = useState(1);
+        const [totalPages, setTotalPages] = useState(1);
+        const [pendingCount, setPendingCount] = useState(0);
+
+        // Detail modal
+        const [detailRec,  setDetailRec]  = useState(null);
+        const [detailItems,setDetailItems]= useState({});
+        const [detailLogs, setDetailLogs] = useState([]);
+        const [detailLoading,setDetailLoading]=useState(false);
+
+        // Workflow
+        const [isActioning, setIsActioning]=useState(false);
+        const [toast,       setToast]=useState({show:false,message:'',type:'success'});
+        const [confirmDialog,setConfirmDialog]=useState({isOpen:false});
+        const [pendingAction,setPendingAction]=useState(null);
+        const [commentModal, setCommentModal]=useState({isOpen:false,title:'',defaultComment:''});
+
+        const showToast=(msg,type='success')=>{
+          setToast({show:true,message:msg,type});
+          setTimeout(()=>setToast({show:false,message:'',type:'success'}),3500);
+        };
+        const openConfirm=(opts,fn)=>{setConfirmDialog({isOpen:true,...opts});setPendingAction(()=>fn);};
+
+        const fetchRecords = useCallback(async (p=1)=>{
+          setLoading(true);
+          const params = new URLSearchParams({page:p,per_page:20});
+          if(!isMgr) params.set('emp_id',savedUser.staffCode||'');
+          if(filterYear)   params.set('year',filterYear);
+          if(filterPeriod) params.set('period',filterPeriod);
+          if(filterStatus) params.set('status_filter',filterStatus);
+          if(filterDept)   params.set('dept',filterDept);
+          try {
+            const res=await fetch(`../api/api_get_personal_kpi_history.php?${params}`);
+            const data=await res.json();
+            if(data.status==='success'){
+              setRecords(data.data||[]);
+              setTotalPages(data.total_pages||1);
+              setPendingCount(data.pending_mgr_count||0);
+            }
+          } catch(e){ console.error(e); }
+          setLoading(false);
+        },[filterYear,filterPeriod,filterStatus,filterDept,isMgr,savedUser.staffCode]);
+
+        useEffect(()=>{ fetchRecords(1); setPage(1); },[filterYear,filterPeriod,filterStatus,filterDept]);
+        useEffect(()=>{ fetchRecords(page); },[page]);
+
+        const openDetail = async (rec)=>{
+          setDetailRec(rec); setDetailLoading(true);
+          try {
+            const res=await fetch(`../api/api_get_personal_kpi.php?kpi_id=${rec.id}`);
+            const data=await res.json();
+            if(data.status==='success'){
+              setDetailItems(data.items||{});
+              setDetailLogs(data.logs||[]);
+            }
+          } catch(e){ console.error(e); }
+          setDetailLoading(false);
+        };
+
+        const doWorkflow = async (kpiId, action, comment, onSuccess)=>{
+          setIsActioning(true);
+          try {
+            const res=await fetch('../api/api_personal_kpi_workflow.php',{
+              method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body: JSON.stringify({kpi_id:kpiId,action,comment,actor_id:savedUser.staffCode||'',actor_name:savedUser.name||''}),
+            });
+            const data=await res.json();
+            if(data.status==='success'){
+              showToast(data.message,'success');
+              if(onSuccess) onSuccess(data.to_status);
+              fetchRecords(page);
+              if(detailRec?.id===kpiId) setDetailRec(p=>({...p,status:data.to_status}));
+            } else {
+              showToast('ຂໍ້ຜິດພາດ: '+(data.message||''),'error');
+            }
+          } catch(e){ showToast('ເກີດຂໍ້ຜິດພາດ','error'); }
+          setIsActioning(false);
+        };
+
+        const openEvalPage = (rec)=>{
+          localStorage.setItem('lth_open_kpi_id',String(rec.id));
+          window.parent.postMessage({type:'changePage',id:'evaluation_page'},'*');
+        };
+
+        const yearLao=(y)=>`${y} (ພ.ສ.${parseInt(y)+543})`;
+
+        // ── Render list card ───────────────────────────────────────
+        const RecordCard = ({rec})=>{
+          const gradeInfo = getGradeInfo(rec.total_score);
+          const isMyDoc   = String(savedUser.staffCode)===String(rec.emp_id);
+          const isNeedMgr = isMgr&&!isMyDoc&&rec.status==='pending_mgr';
+          const isNeedCeo = isCeo&&rec.status==='pending_ceo';
+          const borderColor = isNeedCeo?'border-l-yellow-400':isNeedMgr?'border-l-purple-400':'border-l-emerald-300';
+          return(
+            <div className={`bg-white rounded-2xl border border-gray-100 border-l-4 ${borderColor} shadow-sm hover:shadow-md transition-all p-4`}>
+              <div className="flex justify-between items-start gap-2 mb-2">
+                <div className="flex-1 min-w-0">
+                  <p className="font-black text-gray-800 text-sm truncate">{rec.emp_name}</p>
+                  <p className="text-xs text-gray-400">[{rec.emp_id}] · {rec.position||rec.department||''}</p>
+                </div>
+                <span className={`shrink-0 px-2 py-0.5 rounded-lg text-xs font-bold border ${STATUS_COLORS[rec.status]||'bg-gray-100'}`}>
+                  {STATUS_LABELS[rec.status]||rec.status}
+                </span>
+              </div>
+              {/* Year / Period / Score */}
+              <div className="flex items-center gap-3 text-xs bg-gray-50 rounded-xl px-3 py-2 mb-3">
+                <div><span className="text-gray-400">ປີ</span> <span className="font-bold">{rec.eval_year}</span></div>
+                <div className="text-gray-300">·</div>
+                <div><span className="font-bold">{PERIOD_MAP[rec.eval_period]||rec.eval_period}</span></div>
+                <div className="text-gray-300">·</div>
+                <div>
+                  <span className={`font-black text-lg ${gradeInfo.color}`}>{parseFloat(rec.total_score||0).toFixed(2)}%</span>
+                  <span className={`ml-1 px-1.5 py-0.5 rounded text-xs font-bold ${gradeInfo.color} ${gradeInfo.bg}`}>{gradeInfo.label}</span>
+                </div>
+              </div>
+              {/* Buttons */}
+              <div className="flex flex-wrap gap-2">
+                <button onClick={()=>openDetail(rec)}
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-600 py-1.5 px-3 rounded-xl font-bold text-xs transition border border-gray-200">
+                  🔍 ລາຍລະອຽດ
+                </button>
+                <button onClick={()=>openEvalPage(rec)}
+                  className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-1.5 px-3 rounded-xl font-bold text-xs transition border border-emerald-200">
+                  ✏️ ເປີດໃນ KPI Form
+                </button>
+                {/* MGR actions */}
+                {isNeedMgr&&(
+                  <>
+                    <button disabled={isActioning} onClick={()=>setCommentModal({
+                        isOpen:true,title:'ສົ່ງກັບໃຫ້ແກ້ໄຂ',
+                        defaultComment:'',
+                        onConfirm:(txt)=>doWorkflow(rec.id,'mgr_revision',txt),
+                      })}
+                      className="bg-orange-500 hover:bg-orange-600 text-white py-1.5 px-3 rounded-xl font-bold text-xs transition shadow-sm">
+                      ↩️ ສົ່ງກັບ
+                    </button>
+                    <button disabled={isActioning} onClick={()=>openConfirm({
+                        title:'MGR Approve?',
+                        body:`${rec.emp_name} · ${parseFloat(rec.total_score||0).toFixed(2)}%`,
+                        type:'success', confirmLabel:'Approve → CEO',
+                      }, ()=>setCommentModal({
+                        isOpen:true, title:'MGR Approve — ຄຳເຫັນ',
+                        defaultComment:'',
+                        onConfirm:(txt)=>doWorkflow(rec.id,'mgr_approve',txt),
+                      }))}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 px-3 rounded-xl font-bold text-xs transition shadow-sm">
+                      ✅ Approve → CEO
+                    </button>
+                  </>
+                )}
+                {/* CEO actions */}
+                {isNeedCeo&&(
+                  <>
+                    <button disabled={isActioning} onClick={()=>setCommentModal({
+                        isOpen:true, title:'CEO Reject — ລະບຸເຫດຜົນ',
+                        defaultComment:'',
+                        onConfirm:(txt)=>doWorkflow(rec.id,'ceo_reject',txt),
+                      })}
+                      className="bg-red-500 hover:bg-red-600 text-white py-1.5 px-3 rounded-xl font-bold text-xs transition shadow-sm">
+                      ❌ Reject
+                    </button>
+                    <button disabled={isActioning} onClick={()=>openConfirm({
+                        title:'CEO Final Approve?',
+                        body:`${rec.emp_name} · ${parseFloat(rec.total_score||0).toFixed(2)}% · Grade: ${getGradeInfo(rec.total_score).label}`,
+                        type:'success', confirmLabel:'✅ Approve Final',
+                      }, ()=>setCommentModal({
+                        isOpen:true, title:'CEO Approve — ຄຳເຫັນ',
+                        defaultComment:'',
+                        onConfirm:(txt)=>doWorkflow(rec.id,'ceo_approve',txt),
+                      }))}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white py-1.5 px-3 rounded-xl font-bold text-xs transition shadow-sm">
+                      🏆 Final Approve
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        };
+
+        return(
+          <div className="max-w-5xl mx-auto p-3 pb-16">
+            <Toast toast={toast}/>
+            <ConfirmDialog dialog={confirmDialog}
+              onConfirm={()=>{setConfirmDialog({isOpen:false});pendingAction&&pendingAction();}}
+              onCancel={()=>setConfirmDialog({isOpen:false})}/>
+            <CommentModal {...commentModal}
+              onConfirm={(txt)=>{setCommentModal({isOpen:false});commentModal.onConfirm&&commentModal.onConfirm(txt);}}
+              onCancel={()=>setCommentModal({isOpen:false})}/>
+
+            {/* Detail Modal */}
+            {detailRec&&(
+              <DetailModal
+                record={detailRec}
+                items={detailLoading?{}:detailItems}
+                logs={detailLoading?[]:detailLogs}
+                onClose={()=>{setDetailRec(null);setDetailItems({});setDetailLogs([]);}}
+              />
+            )}
+
+            {/* Header */}
+            <div className="bg-emerald-700 text-white rounded-2xl p-4 mb-4 shadow-lg">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h1 className="font-black text-xl">📋 Personal KPI History & Approvals</h1>
+                  <p className="text-emerald-200 text-sm mt-0.5">ຄົ້ນຫາ ແລະ ອະນຸມັດ Personal KPI ທຸກຮອບ</p>
+                </div>
+                {isMgr&&pendingCount>0&&(
+                  <div className="bg-yellow-400 text-yellow-900 font-black text-sm px-3 py-1.5 rounded-xl shadow-md">
+                    🔔 ລໍຖ້າ MGR: {pendingCount} ລາຍການ
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 mb-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-gray-500 mb-1 block">📅 ປີ</label>
+                  <select className="select-field" value={filterYear} onChange={e=>setFilterYear(e.target.value)}>
+                    <option value="">ທຸກປີ</option>
+                    {YEAR_OPTIONS.map(y=><option key={y} value={y}>{y} (ພ.ສ.{y+543})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-gray-500 mb-1 block">🔄 ຮອບ</label>
+                  <select className="select-field" value={filterPeriod} onChange={e=>setFilterPeriod(e.target.value)}>
+                    <option value="">ທຸກຮອບ</option>
+                    <option value="1st_half">1st Half</option>
+                    <option value="2nd_half">2nd Half</option>
+                    <option value="full_year">Full Year</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-gray-500 mb-1 block">📊 ສະຖານະ</label>
+                  <select className="select-field" value={filterStatus} onChange={e=>setFilterStatus(e.target.value)}>
+                    <option value="">ທຸກສະຖານະ</option>
+                    <option value="draft">ຮ່າງ</option>
+                    <option value="pending_mgr">ລໍຖ້າ MGR</option>
+                    <option value="mgr_revision">ແກ້ໄຂ</option>
+                    <option value="pending_ceo">ລໍຖ້າ CEO</option>
+                    <option value="completed">ສຳເລັດ</option>
+                  </select>
+                </div>
+                {isMgr&&(
+                  <div>
+                    <label className="text-xs font-bold text-gray-500 mb-1 block">🏢 ສາຂາ/ພະແນກ</label>
+                    <input type="text" className="select-field" placeholder="ກອງ / Branch..."
+                      value={filterDept} onChange={e=>setFilterDept(e.target.value)}/>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* List */}
+            {loading?(
+              <div className="flex justify-center py-16">
+                <div className="loader-spinner"></div>
+                <span className="ml-3 text-gray-500">ກຳລັງໂຫລດ...</span>
+              </div>
+            ):(
+              <>
+                {records.length===0?(
+                  <div className="text-center py-16 text-gray-400">
+                    <p className="text-5xl mb-3">📭</p>
+                    <p className="font-bold">ບໍ່ພົບຂໍ້ມູນ</p>
+                    <p className="text-sm mt-1">ລອງປ່ຽນ Filter ຫຼື ສ້າງ KPI ໃໝ່</p>
+                  </div>
+                ):(
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {records.map(rec=><RecordCard key={rec.id} rec={rec}/>)}
+                  </div>
+                )}
+                {/* Pagination */}
+                {totalPages>1&&(
+                  <div className="flex justify-center gap-2 mt-6">
+                    <button disabled={page<=1} onClick={()=>setPage(p=>p-1)}
+                      className="px-4 py-2 bg-white border border-gray-200 rounded-xl font-bold text-sm hover:bg-gray-50 disabled:opacity-40">← ກ່ອນ</button>
+                    <span className="px-4 py-2 text-sm text-gray-500 font-bold">ໜ້າ {page} / {totalPages}</span>
+                    <button disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}
+                      className="px-4 py-2 bg-white border border-gray-200 rounded-xl font-bold text-sm hover:bg-gray-50 disabled:opacity-40">ຕໍ່ໄປ →</button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        );
+      };
+
+      ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+    </script>
+  </body>
+</html>

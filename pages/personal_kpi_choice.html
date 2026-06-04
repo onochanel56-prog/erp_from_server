@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPI Choice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Noto Sans Lao', sans-serif; background-color: #f9fafb; }
+        .card-btn { transition: all .22s cubic-bezier(.4,0,.2,1); }
+        .card-btn:hover { transform: translateY(-4px); }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-6">
+    <div class="max-w-4xl w-full">
+
+        <h2 class="text-2xl font-bold text-gray-800 mb-8 text-center flex items-center justify-center gap-2">
+            <i data-lucide="bar-chart-3" class="text-emerald-600"></i>
+            ເລືອກຮູບແບບການປະເມີນ (Evaluation Menu)
+        </h2>
+
+        <!-- Row 1: 3 cards — Personal KPI + Probation + Probation History -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+
+            <!-- Personal KPI Evaluation -->
+            <button onclick="goToPage('evaluation_page')"
+                class="card-btn group flex flex-col items-center p-8 bg-white border-2 border-gray-100 rounded-3xl hover:border-emerald-500 hover:shadow-xl text-center">
+                <div class="w-20 h-20 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 group-hover:scale-110 group-hover:bg-emerald-500 group-hover:text-white transition-all mb-4 shadow-sm">
+                    <i data-lucide="trending-up" class="w-10 h-10"></i>
+                </div>
+                <h4 class="font-bold text-lg text-gray-800 mb-2">Personal KPI</h4>
+                <p class="text-sm text-gray-500">ປະເມີນຜົນງານປະຈຳປີ</p>
+            </button>
+
+            <!-- Probation Evaluation -->
+            <button onclick="goToPage('probation_page')"
+                class="card-btn group flex flex-col items-center p-8 bg-white border-2 border-gray-100 rounded-3xl hover:border-blue-500 hover:shadow-xl text-center">
+                <div class="w-20 h-20 bg-blue-100 rounded-2xl flex items-center justify-center text-blue-600 group-hover:scale-110 group-hover:bg-blue-500 group-hover:text-white transition-all mb-4 shadow-sm">
+                    <i data-lucide="clipboard-check" class="w-10 h-10"></i>
+                </div>
+                <h4 class="font-bold text-lg text-gray-800 mb-2">Probation Evaluation</h4>
+                <p class="text-sm text-gray-500">ປະເມີນຜົນທົດລອງງານ (90 ມື້)</p>
+            </button>
+
+            <!-- Probation History -->
+            <button onclick="goToPage('probation_history')"
+                class="card-btn group flex flex-col items-center p-8 bg-white border-2 border-gray-100 rounded-3xl hover:border-purple-500 hover:shadow-xl text-center">
+                <div class="w-20 h-20 bg-purple-100 rounded-2xl flex items-center justify-center text-purple-600 group-hover:scale-110 group-hover:bg-purple-500 group-hover:text-white transition-all mb-4 shadow-sm">
+                    <i data-lucide="inbox" class="w-10 h-10"></i>
+                </div>
+                <h4 class="font-bold text-lg text-gray-800 mb-2">Probation History</h4>
+                <p class="text-sm text-gray-500">ປະຫວັດ ແລະ ອະນຸມັດ Probation</p>
+            </button>
+
+        </div>
+
+        <!-- Row 2: Personal KPI History + MGR Setup (shown by role) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+            <!-- Personal KPI History (all users) -->
+            <button onclick="goToPage('kpi_history_page')"
+                class="card-btn group flex flex-col items-center p-8 bg-white border-2 border-gray-100 rounded-3xl hover:border-emerald-700 hover:shadow-xl text-center">
+                <div class="w-20 h-20 bg-emerald-800 rounded-2xl flex items-center justify-center text-white group-hover:scale-110 group-hover:bg-emerald-600 transition-all mb-4 shadow-sm">
+                    <i data-lucide="history" class="w-10 h-10"></i>
+                </div>
+                <h4 class="font-bold text-lg text-gray-800 mb-2">Personal KPI History</h4>
+                <p class="text-sm text-gray-500">ປະຫວັດ ແລະ ອະນຸມັດ KPI ປະຈຳປີ</p>
+            </button>
+
+            <!-- MGR-only: Dept KPI Setup -->
+            <div id="mgr-setup-card" class="hidden col-span-1">
+                <button onclick="goToPage('dept_kpi_setup_page')"
+                    class="card-btn group flex flex-col items-center p-8 w-full h-full bg-white border-2 border-gray-100 rounded-3xl hover:border-emerald-700 hover:shadow-xl text-center">
+                    <div class="w-20 h-20 bg-emerald-800 rounded-2xl flex items-center justify-center text-white group-hover:scale-110 group-hover:bg-emerald-600 transition-all mb-4 shadow-sm">
+                        <i data-lucide="settings-2" class="w-10 h-10"></i>
+                    </div>
+                    <h4 class="font-bold text-lg text-gray-800 mb-1">Department KPI Setup</h4>
+                    <p class="text-xs font-bold text-emerald-700 uppercase tracking-widest mb-1">Manager Only</p>
+                    <p class="text-sm text-gray-500">ຈັດການ Functional &amp; Objective Templates</p>
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        function goToPage(pageId) {
+            window.parent.postMessage({ type: "changePage", id: pageId }, "*");
+        }
+
+        (function checkRole() {
+            try {
+                const u = JSON.parse(localStorage.getItem('lth_erp_user') || '{}');
+                const rid = (u.roleId || u.role || '').toLowerCase();
+                if (rid === 'mgr' || rid === 'manager' || rid === 'management') {
+                    document.getElementById('mgr-setup-card').classList.remove('hidden');
+                }
+            } catch (e) {}
+        })();
+    </script>
+</body>
+</html>

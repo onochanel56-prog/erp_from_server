@@ -1,0 +1,3298 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="./assets/icon.png" />
+    <title>LTH ERP System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Noto Sans Lao"', '"Noto Sans Thai"', "sans-serif"],
+            },
+          },
+        },
+      };
+    </script>
+
+    <!-- React & ReactDOM (Fixed Versions) -->
+    <script
+      src="https://unpkg.com/react@18.2.0/umd/react.development.js"
+      crossorigin
+    ></script>
+    <script
+      src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.development.js"
+      crossorigin
+    ></script>
+
+    <!-- Prop Types (Required dependency for Recharts UMD) -->
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+
+    <!-- Recharts (Fixed Version) -->
+    <script src="https://unpkg.com/recharts@2.12.0/umd/Recharts.js"></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+      /* ເພີ່ມ CSS ໂຕນີ້ເຂົ້າໄປໃນ Tag <style> */
+      .loader-spinner {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #10b981; /* ສີຂຽວ Emerald */
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* Custom Scrollbar for a premium feel */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #10b981;
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #059669;
+      }
+      body {
+        font-family: "Noto Sans Lao", "Noto Sans Thai", sans-serif;
+      }
+      iframe {
+        border: none;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 text-gray-800">
+    <div id="root"></div>
+    <script type="text/babel">
+      const { useState, useRef, useEffect } = React;
+      // Access Recharts from the global window object
+      const {
+        BarChart,
+        Bar,
+        XAxis,
+        YAxis,
+        CartesianGrid,
+        Tooltip,
+        Legend,
+        ResponsiveContainer,
+        PieChart,
+        Pie,
+        Cell,
+      } = window.Recharts;
+
+      // --- Configuration for External HTML Pages ---
+      const PAGE_MAPPING = {
+        retail: "./pages/retail_choice.html", // ໜ້າເມນູເລືອກ
+        stock: "./pages/stock.php", // ✅ ຕ້ອງໃສ່ຊື່ໄຟລ໌ໃຫ້ຖືກ
+        sellout: "./pages/sellout1.php", // ✅ ຕ້ອງໃສ່ຊື່ໄຟລ໌ໃຫ້ຖືກ
+        training_audit:
+          "https://script.google.com/macros/s/AKfycbywQEoyuU_PCIdFvXwqfGgaDQQWxD1JFJCZzbQzg3uAF4vbS7_GQU00OrLWYsqb4cdpIQ/exec",
+        project: "./pages/project.html",
+        channel: "./pages/channel.html",
+        marketing: "./pages/marketing.html",
+        samsung: "./pages/samsung_service.html",
+        apple: "./pages/apple_service.html",
+        product: "./pages/product.html",
+        procurement: "./pages/procurement.html",
+        warehouse: "./pages/wh_choice.html",
+        customer_service: "./pages/cs.html",
+        hr: "./pages/hr.html",
+        accounting: "./pages/accounting.html",
+        it: "./pages/it.html",
+        approval: "./pages/digital_approval_choice.html",
+        ecatalog: "./pages/ecatalog_choice.html",
+        ecatalog_ce:
+          "https://script.google.com/macros/s/AKfycbz4VaYHq07THoIXczc-KDaAuSvE_lPPif2Dw6NQMI9J8-Hf0sdQxgXY4AOwYWRqGBSm/exec",
+        ecatalog_im:
+          "https://script.google.com/macros/s/AKfycbxxuqj12b_kS8zEr7A72pcfqf1UBkbR_0mBqQTfBzuekQwDyjq4VdZQjDye4xMS1UCX/exec",
+        tracking: "./build/index.html", // ໃຫ້ໃສ່ເປັນ tracking ໃຫ້ຕົງກັບ ID ເມນູ
+        handbook: "./pages/handbook.html",
+        trade_in: "./pages/trade_in.html", // 👇 ເພີ່ມແຖວນີ້ເຂົ້າໄປ (ປ່ຽນຊື່ໄຟລ໌ trade_in.html ຕາມທີ່ທ່ານມີແທ້) 👇
+        erp_manual: "./assets/LTH_ERP.pdf#toolbar=0&navpanes=0&view=FitH",
+        im_promotion:
+          "https://script.google.com/macros/s/AKfycbwU1ewbAnYDf44SviQ3Nm4h4WS2CRiM928rBMsYIsbaalzRUuOAgFZJpyHmVedUfeQ5Ug/exec",
+        // 👇 ເພີ່ມແຖວນີ້ເຂົ້າໄປສຳລັບ CE Promotion 👇
+        ce_promotion:
+          "https://script.google.com/macros/s/AKfycby2TnlYka2qCgAVgOeJsBnn9IqeQbSoipgeXgsMlBeHJ6qtiXagC_s5N3jKqlKhLs_e/exec",
+        // 👇 ເພີ່ມລາຍຊື່ໜ້າຍ່ອຍຂອງ Digital Approval ເຂົ້າໄປບ່ອນນີ້ 👇
+        memo_page: "./pages/memo_page.html",
+        announcement_page: "./pages/announcement_page.html",
+        pr_page: "./pages/pr_page.html", // ຖ້າມີໜ້າ PR ກໍຕື່ມໃສ່ນຳ
+        approver_dashboard: "./pages/approver_dashboard.html",
+        personal_kpi_page: "./pages/personal_kpi_choice.html",
+        approver_dashboard: "./approver_dashboard.html",
+        evaluation_page: "./pages/personal_kpi_evaluation.html", // ✅ Personal KPI Annual
+        probation_page: "./pages/probation_evaluation.html", // 🌟 ເພີ່ມແຖວນີ້
+        customer_feedback:
+          "https://script.google.com/macros/s/AKfycbzXj08JH15a7ooEQGPgRJmnc3mB0QdOpfRYMCVe1y51X6KMR4jVycS2m04Ro4Ha7RtT/exec",
+        probation_history: "./pages/probation_history.html", // 👈 ເພີ່ມແຖວນີ້ເຂົ້າໄປໃໝ່!
+        kpi_history_page: "./pages/personal_kpi_history.html", // ✅ Personal KPI History
+        dept_kpi_setup_page: "./pages/dept_kpi_setup.html",
+        user_management: "./pages/user_management.html",
+        menu_admin: "./pages/menu_admin.html",
+        // 🟢 ຕື່ມ 2 ແຖວນີ້ເຂົ້າໄປ 🟢
+        air_booking: "./build/index.html#/air-booking",
+        wh_booking: "./build/index.html#/sale",
+        admin_air: "./build/index.html#/admin-air",
+        // 👇 🟢 ຕື່ມແຖວນີ້ເຂົ້າໄປ 👇
+        sales_history: "./build/index.html#/sales-history",
+        // 🟢 ຕື່ມແຖວນີ້ເຂົ້າໄປ 🟢
+        monthly_sales_analysis:
+          "https://script.google.com/macros/s/AKfycbywKEGgvgljw2GUcxGFCIBmdg-Oxe60DylgzvQfH4ynNA25DdQKyC_hHhkz8vGsAG4E/exec",
+        // 🟢 Online to Branch pages
+        o2b_choice: "./pages/o2b_choice.html",
+        o2b_entry: "./pages/o2b_entry.html",
+        o2b_branch: "./pages/o2b_branch.html",
+      };
+
+      // --- FIXED Helper: Icon Component Wrapper ---
+      // ใช้ <span> เป็น container ที่ React จัดการ
+      // แล้วให้ Lucide จัดการ content ภายใน span นั้นผ่าน DOM API โดยตรง
+      // เพื่อป้องกัน React Virtual DOM ตีกับ Lucide DOM Manipulation
+      const IconWrapper = ({ name, size = 24, className = "", ...props }) => {
+        const containerRef = useRef(null);
+
+        useEffect(() => {
+          const container = containerRef.current;
+          if (!container || !window.lucide) return;
+
+          // 1. Reset container content
+          const iconElement = document.createElement("i");
+          iconElement.setAttribute("data-lucide", name);
+
+          container.innerHTML = "";
+          container.appendChild(iconElement);
+
+          // 2. Ask Lucide to replace <i> with <svg> inside our container
+          window.lucide.createIcons({
+            root: container,
+            nameAttr: "data-lucide",
+            attrs: {
+              class: className,
+              width: size,
+              height: size,
+              ...props,
+            },
+          });
+        }, [name, size, className, JSON.stringify(props)]); // Dependencies
+
+        return (
+          <span
+            ref={containerRef}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          />
+        );
+      };
+
+      // Icons Components Mapping
+      const Icons = {
+        LayoutDashboard: (props) => (
+          <IconWrapper name="layout-dashboard" {...props} />
+        ),
+        // 👇 ເພີ່ມແຖວນີ້ເຂົ້າໄປ 👇
+        History: (props) => <IconWrapper name="history" {...props} />,
+        Users: (props) => <IconWrapper name="users" {...props} />,
+        Calculator: (props) => <IconWrapper name="calculator" {...props} />,
+        Store: (props) => <IconWrapper name="store" {...props} />,
+        Briefcase: (props) => <IconWrapper name="briefcase" {...props} />,
+        Truck: (props) => <IconWrapper name="truck" {...props} />,
+        Monitor: (props) => <IconWrapper name="monitor" {...props} />,
+        Package: (props) => <IconWrapper name="package" {...props} />,
+        Settings: (props) => <IconWrapper name="settings" {...props} />,
+        Smartphone: (props) => <IconWrapper name="smartphone" {...props} />,
+        Megaphone: (props) => <IconWrapper name="megaphone" {...props} />,
+        Box: (props) => <IconWrapper name="box" {...props} />,
+        ShoppingCart: (props) => (
+          <IconWrapper name="shopping-cart" {...props} />
+        ),
+        Menu: (props) => <IconWrapper name="menu" {...props} />,
+        Bell: (props) => <IconWrapper name="bell" {...props} />,
+        Search: (props) => <IconWrapper name="search" {...props} />,
+        UserCircle: (props) => <IconWrapper name="user-circle" {...props} />,
+        TrendingUp: (props) => <IconWrapper name="trending-up" {...props} />,
+        AlertCircle: (props) => <IconWrapper name="alert-circle" {...props} />,
+        Clock: (props) => <IconWrapper name="clock" {...props} />,
+        CheckCircle2: (props) => (
+          <IconWrapper name="check-circle-2" {...props} />
+        ),
+        LogOut: (props) => <IconWrapper name="log-out" {...props} />,
+        ShieldCheck: (props) => <IconWrapper name="shield-check" {...props} />,
+        UserCog: (props) => <IconWrapper name="user-cog" {...props} />,
+        User: (props) => <IconWrapper name="user" {...props} />,
+        BadgeCheck: (props) => <IconWrapper name="badge-check" {...props} />,
+        FileCheck: (props) => <IconWrapper name="file-check" {...props} />,
+        FileText: (props) => <IconWrapper name="file-text" {...props} />,
+        MessageSquare: (props) => (
+          <IconWrapper name="message-square" {...props} />
+        ),
+        Send: (props) => <IconWrapper name="send" {...props} />,
+        X: (props) => <IconWrapper name="x" {...props} />,
+        Bot: (props) => <IconWrapper name="bot" {...props} />,
+        Smile: (props) => <IconWrapper name="smile" {...props} />,
+        BookOpen: (props) => <IconWrapper name="book-open" {...props} />,
+        MapPin: (props) => <IconWrapper name="map-pin" {...props} />,
+        Share2: (props) => <IconWrapper name="share-2" {...props} />,
+        PackageSearch: (props) => (
+          <IconWrapper name="package-search" {...props} />
+        ),
+        Book: (props) => <IconWrapper name="book" {...props} />,
+        Globe: (props) => <IconWrapper name="globe" {...props} />,
+        // 👇 ເພີ່ມ 3 ແຖວນີ້ເຂົ້າໄປ 👇
+        Grid: (props) => <IconWrapper name="grid" {...props} />,
+        BarChart3: (props) => <IconWrapper name="bar-chart-3" {...props} />,
+        ClipboardCheck: (props) => (
+          <IconWrapper name="clipboard-check" {...props} />
+        ),
+        // 👇 ເພີ່ມແຖວນີ້ສຳລັບ Trade-in 👇
+        ArrowRightLeft: (props) => (
+          <IconWrapper name="arrow-right-left" {...props} />
+        ),
+        // 👇 ເພີ່ມແຖວນີ້ເຂົ້າໄປ 👇
+        PieChart: (props) => <IconWrapper name="pie-chart" {...props} />,
+        // 👇 ເພີ່ມແຖວນີ້ເຂົ້າໄປ 👇
+        Inbox: (props) => <IconWrapper name="inbox" {...props} />,
+        Tag: (props) => <IconWrapper name="tag" {...props} />,
+      };
+
+      // --- Mock Data ---
+      const salesData = [
+        { name: "ม.ค.", Retail: 4000, Project: 2400, Channel: 2400 },
+        { name: "ก.พ.", Retail: 3000, Project: 1398, Channel: 2210 },
+        { name: "มี.ค.", Retail: 2000, Project: 9800, Channel: 2290 },
+        { name: "เม.ย.", Retail: 2780, Project: 3908, Channel: 2000 },
+        { name: "พ.ค.", Retail: 1890, Project: 4800, Channel: 2181 },
+        { name: "มิ.ย.", Retail: 2390, Project: 3800, Channel: 2500 },
+      ];
+
+      const samsungServiceData = [
+        { name: "เปลี่ยนจอ/ทัช", value: 150 },
+        { name: "เปลี่ยนแบตเตอรี่", value: 120 },
+        { name: "เมนบอร์ด", value: 80 },
+        { name: "ซอฟต์แวร์", value: 50 },
+      ];
+
+      const appleServiceData = [
+        { name: "เปลี่ยนจอ", value: 100 },
+        { name: "เปลี่ยนแบตเตอรี่", value: 140 },
+        { name: "เปลี่ยนเครื่อง (Unit)", value: 40 },
+        { name: "อุปกรณ์เสริม", value: 20 },
+      ];
+
+      const COLORS = {
+        BAR: ["#059669", "#10b981", "#065f46"],
+        SAMSUNG: ["#1d4ed8", "#3b82f6", "#60a5fa", "#93c5fd"],
+        APPLE: ["#374151", "#4b5563", "#6b7280", "#9ca3af"],
+      };
+
+      const ChatBot = () => {
+        const [isOpen, setIsOpen] = useState(false);
+        const [messages, setMessages] = useState([
+          {
+            id: 1,
+            text: "ສະບາຍດີ! ຂ້ອຍແມ່ນ LTH AI Assistant. ມີຫຍັງໃຫ້ຊ່ວຍບໍ່?",
+            sender: "bot",
+          },
+        ]);
+        const [input, setInput] = useState("");
+        const [isTyping, setIsTyping] = useState(false); // 🌟 ເພີ່ມ State ກຳລັງພິມ
+        const messagesEndRef = useRef(null);
+
+        useEffect(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        }, [messages]);
+
+        const handleSend = async () => {
+          if (!input.trim()) return;
+
+          const userText = input;
+          const userMsg = { id: Date.now(), text: userText, sender: "user" };
+          setMessages((prev) => [...prev, userMsg]);
+          setInput("");
+          setIsTyping(true); // 🌟 ເລີ່ມຕົ້ນໃຫ້ AI ຄິດ
+
+          try {
+            const response = await fetch("./api/chat_ai.php", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ message: userText }),
+            });
+
+            const data = await response.json();
+
+            if (data.candidates && data.candidates[0].content) {
+              const aiText = data.candidates[0].content.parts[0].text;
+              setMessages((prev) => [
+                ...prev,
+                { id: Date.now() + 1, text: aiText, sender: "bot" },
+              ]);
+            } else {
+              throw new Error("AI Error");
+            }
+          } catch (error) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: Date.now() + 1,
+                text: "ຂໍອະໄພ, ຂ້ອຍບໍ່ສາມາດເຊື່ອມຕໍ່ກັບສະໝອງໃຫຍ່ໄດ້ໃນຕອນນີ້.",
+                sender: "bot",
+              },
+            ]);
+          } finally {
+            setIsTyping(false); // 🌟 ຢຸດການຄິດ
+          }
+        };
+
+        return (
+          <div className="fixed bottom-6 right-6 z-[999]">
+            <button
+              onClick={() => setIsOpen(!isOpen)}
+              className="w-14 h-14 bg-emerald-600 text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 transition-all"
+            >
+              {isOpen ? (
+                <Icons.X size={28} />
+              ) : (
+                <Icons.MessageSquare size={28} />
+              )}
+            </button>
+            {isOpen && (
+              <div className="absolute bottom-16 right-0 w-80 sm:w-96 h-[500px] bg-white rounded-2xl shadow-2xl border border-emerald-100 flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
+                <div className="p-4 bg-emerald-600 text-white flex items-center gap-3 shadow-md">
+                  <Icons.Bot size={24} />
+                  <div>
+                    <p className="font-bold text-sm">LTH AI Assistant</p>
+                    <p className="text-[10px] text-emerald-100">
+                      Online | Powered by Gemini
+                    </p>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+                  {messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[85%] p-3 rounded-2xl text-sm ${msg.sender === "user" ? "bg-emerald-600 text-white rounded-tr-none" : "bg-white text-gray-800 border border-emerald-50 rounded-tl-none shadow-sm"}`}
+                      >
+                        {msg.text}
+                      </div>
+                    </div>
+                  ))}
+                  {isTyping && (
+                    <div className="flex justify-start">
+                      <div className="bg-emerald-50 text-emerald-600 p-2 rounded-lg text-xs animate-pulse">
+                        LTH Assistant ກຳລັງພິມ...
+                      </div>
+                    </div>
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+                <div className="p-4 bg-white border-t flex gap-2">
+                  <input
+                    type="text"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyPress={(e) => e.key === "Enter" && handleSend()}
+                    placeholder="ພິມຂໍ້ຄວາມຖາມໄດ້ເລີຍ..."
+                    className="flex-1 px-4 py-2 bg-gray-100 rounded-full text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <button
+                    onClick={handleSend}
+                    className="w-10 h-10 bg-emerald-600 text-white rounded-full flex items-center justify-center hover:bg-emerald-700 transition-all"
+                  >
+                    <Icons.Send size={18} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      };
+
+      const LoginScreen = ({ onLogin }) => {
+        const [username, setUsername] = useState("");
+        const [password, setPassword] = useState("");
+        const [error, setError] = useState("");
+        const [loading, setLoading] = useState(false);
+
+        const handleSubmit = async (e) => {
+          e.preventDefault();
+          setError("");
+          setLoading(true);
+
+          try {
+            const response = await fetch("./api/login_api.php", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                username: username,
+                password: password,
+              }),
+            });
+
+            const data = await response.json();
+            setLoading(false);
+
+            if (data.status === "success") {
+              let roleObj = null;
+
+              // ✅ ຈຸດທີ່ແກ້ໄຂ: ໃຊ້ .trim() ເພື່ອລຶບຍະຫວ່າງ ແລະ .toLowerCase() ເພື່ອປ້ອງກັນການພິມຜິດ
+              const dbRole = data.user.role.trim().toLowerCase();
+
+              // ແຍກ Role ໃຫ້ຊັດເຈນ
+              if (dbRole === "admin") {
+                roleObj = {
+                  id: "admin",
+                  label: "Administrator",
+                  icon: Icons.ShieldCheck,
+                };
+              } else if (dbRole === "management") {
+                roleObj = {
+                  id: "management",
+                  label: "Management",
+                  icon: Icons.ShieldCheck,
+                };
+              } else if (dbRole === "mgr" || dbRole === "manager") {
+                roleObj = {
+                  id: "mgr",
+                  label: "Manager",
+                  icon: Icons.Briefcase,
+                };
+              } else if (dbRole === "supervisor") {
+                roleObj = {
+                  id: "supervisor",
+                  label: "Supervisor",
+                  icon: Icons.UserCog,
+                };
+              } else if (dbRole === "tech") {
+                roleObj = {
+                  id: "tech",
+                  label: "Technician",
+                  icon: Icons.UserCog,
+                };
+              } else {
+                // ຖ້າບໍ່ຕົງກັບຫຍັງເລີຍ ໃຫ້ເປັນ Staff/Sales
+                roleObj = {
+                  id: "staff",
+                  label: "Staff/Sales",
+                  icon: Icons.User,
+                };
+              }
+
+              // ✅ ສົ່ງຂໍ້ມູນໄປໃຫ້ App ເພື່ອຈັດການສິດການເຂົ້າເຖິງ
+              // ✅ ສົ່ງຂໍ້ມູນໄປໃຫ້ App ເພື່ອຈັດການສິດການເຂົ້າເຖິງ (ເພີ່ມ id ແລະ profilePic)
+              // ✅ ຕື່ມ data.user.username ເຂົ້າໄປທາງທ້າຍ
+              onLogin(
+                roleObj,
+                data.user.name,
+                data.user.department,
+                data.user.id,
+                data.user.profilePic,
+                data.user.username,
+                data.user.position, // 👈 3. ຕ້ອງແນບຄ່າ position ສົ່ງໄປນຳ
+                data.user.staffCode, // 👈 ຕື່ມອັນນີ້
+                data.user.businessUnit, // 👈 ຕື່ມອັນນີ້
+              );
+            } else {
+              setError(data.message || "ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ");
+            }
+          } catch (err) {
+            setLoading(false);
+            setError("ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່: " + err.message);
+          }
+        };
+
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-emerald-900 to-emerald-800 flex items-center justify-center p-4">
+            <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+              <div className="bg-emerald-50 p-10 flex flex-col justify-center items-center text-center border-b border-emerald-100">
+                <div className="w-32 h-32 mb-6 flex items-center justify-center">
+                  <img
+                    src="./assets/logo.png"
+                    alt="LTH Logo"
+                    className="w-full h-full object-contain drop-shadow-md"
+                  />
+                </div>
+                <h1 className="text-3xl font-bold text-emerald-900 mb-2">
+                  LTH ERP
+                </h1>
+                <p className="text-emerald-600/80 text-sm">
+                  Enterprise Resource Planning System
+                </p>
+              </div>
+
+              <div className="p-10">
+                <h2 className="text-2xl font-bold text-gray-800 mb-1">
+                  ເຂົ້າສູ່ລະບົບ
+                </h2>
+                <p className="text-gray-500 mb-6 text-sm">
+                  ກະລຸນາໃສ່ຊື່ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານ
+                </p>
+
+                {error && (
+                  <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
+                    <Icons.AlertCircle size={16} />
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium text-gray-700 mb-2 block">
+                      ຊື່ຜູ້ໃຊ້
+                    </label>
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="ກະລຸນາປ້ອນຊື່ຜູ້ໃຊ້"
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none"
+                      disabled={loading}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium text-gray-700 mb-2 block">
+                      ລະຫັດຜ່ານ
+                    </label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="ກະລຸນາປ້ອນລະຫັດຜ່ານ"
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none"
+                      disabled={loading}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 text-white font-medium rounded-lg transition-colors shadow-md"
+                  >
+                    {loading ? "ກຳລັງກວດສອບ..." : "ເຂົ້າສູ່ລະບົບ"}
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const StatCard = ({
+        title,
+        value,
+        subtext,
+        icon: Icon,
+        colorClass,
+        iconColorClass,
+      }) => (
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100 flex items-start justify-between hover:shadow-md transition-shadow">
+          <div>
+            <p className="text-gray-500 text-sm font-medium mb-1">{title}</p>
+            <h3 className="text-2xl font-bold text-gray-800">{value}</h3>
+            <p
+              className={`text-xs mt-2 ${subtext.includes("+") ? "text-emerald-600" : "text-gray-400"}`}
+            >
+              {subtext}
+            </p>
+          </div>
+          <div className={`p-3 rounded-lg ${colorClass}`}>
+            <Icon size={24} className={iconColorClass} />
+          </div>
+        </div>
+      );
+
+      // --- FrameView: Component for loading external HTML ---
+      // --- FrameView: Component for loading external HTML ---
+      const FrameView = ({
+        id,
+        title,
+        setActiveMenu,
+        setIsMenuOpen,
+        customSrc,
+      }) => {
+        // 🟢 ໃຊ້ React.useMemo ເພື່ອປ້ອງກັນບໍ່ໃຫ້ສ້າງ URL ໃໝ່ (Refresh Iframe) ທຸກຄັ້ງທີ່ກົດປຸ່ມ 3 ຂີດ
+        const finalSrc = React.useMemo(() => {
+          const iframeSrc = customSrc || PAGE_MAPPING[id] || "";
+          const [path, hash] = iframeSrc.split("#");
+
+          return path
+            ? `${path}${path.includes("?") ? "&" : "?"}v=${Date.now()}${hash ? "#" + hash : ""}`
+            : "";
+        }, [id, customSrc]); // <--- ຈະອັບເດດ URL ໃໝ່ກໍຕໍ່ເມື່ອ id (ໜ້າເມນູ) ມີການປ່ຽນແປງເທົ່ານັ້ນ
+
+        return (
+          <div className="w-full h-[calc(100vh-100px)] bg-white rounded-xl border border-emerald-200 overflow-hidden relative shadow-sm mx-auto my-2 flex flex-col">
+            {/* 👇 ເພີ່ມແຖບຫົວຂໍ້ໃໝ່ບ່ອນນີ້ (ສຳລັບ ERP Manual) 👇 */}
+            {id === "erp_manual" && (
+              <div className="bg-emerald-600 text-white px-4 py-3 flex items-center gap-3 shadow-md border-b border-emerald-700">
+                <div className="bg-emerald-500/50 p-1.5 rounded-lg border border-emerald-400">
+                  <Icons.BookOpen
+                    size={20}
+                    className="text-white drop-shadow-sm"
+                  />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg tracking-wide drop-shadow-sm">
+                    ERP Manual
+                  </h3>
+                  <p className="text-emerald-100 text-[10px] font-medium leading-none uppercase tracking-wider">
+                    LTH Enterprise Resource Planning
+                  </p>
+                </div>
+              </div>
+            )}
+            {/* 👆 ສິ້ນສຸດການເພີ່ມແຖບຫົວຂໍ້ 👆 */}
+
+            {/* ✅ ປຸ່ມກັບຄືນ Effect 3D (ສະແດງສະເພາະໜ້າທີ່ກຳນົດ) ✅ */}
+            {(id === "training_audit" ||
+              id === "customer_feedback" ||
+              id === "air_booking" ||
+              id === "wh_booking" ||
+              id === "monthly_sales_analysis" ||
+              id === "ecatalog_ce" ||
+              id === "ecatalog_im" ||
+              id === "evaluation_page" ||
+              id === "probation_page" ||
+              id === "probation_history" ||
+              id === "kpi_history_page" ||
+              id === "dept_kpi_setup_page" ||
+              id === "menu_admin") && (
+              <div
+                style={{
+                  width: "100%",
+                  borderBottom: "1px solid #e5e7eb",
+                  backgroundColor: "#f9fafb",
+                }}
+              >
+                <div
+                  style={{
+                    maxWidth: "1300px",
+                    margin: "10px auto",
+                    padding: "0 10px",
+                  }}
+                >
+                  <button
+                    onClick={() => {
+                      let target = "retail";
+
+                      if (id === "air_booking" || id === "wh_booking") {
+                        setIsMenuOpen(true); // ເປີດ Sidebar ກັບຄືນ Main Menu
+                        return;
+                      } else if (id === "ecatalog_ce" || id === "ecatalog_im") {
+                        target = "ecatalog";
+                      } else if (
+                        id === "evaluation_page" ||
+                        id === "probation_page" ||
+                        id === "probation_history" ||
+                        id === "dept_kpi_setup_page" ||
+                        id === "kpi_history_page"
+                      ) {
+                        target = "personal_kpi_page"; // ກັບຄືນໄປໜ້າເລືອກ KPI
+                      }
+
+                      setActiveMenu(target);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      padding: "10px 20px",
+                      backgroundColor: "white",
+                      color: "#26802E",
+                      border: "2px solid #26802E",
+                      borderRadius: "12px",
+                      fontWeight: "bold",
+                      cursor: "pointer",
+                      boxShadow: "0 4px 0px #26802E",
+                      transition: "all 0.2s ease",
+                    }}
+                    onMouseOver={(e) => {
+                      e.currentTarget.style.transform = "translateY(-2px)";
+                      e.currentTarget.style.boxShadow = "0 6px 0px #26802E";
+                    }}
+                    onMouseOut={(e) => {
+                      e.currentTarget.style.transform = "translateY(0)";
+                      e.currentTarget.style.boxShadow = "0 4px 0px #26802E";
+                    }}
+                    onMouseDown={(e) => {
+                      e.currentTarget.style.transform = "translateY(4px)";
+                      e.currentTarget.style.boxShadow = "none";
+                    }}
+                    onMouseUp={(e) => {
+                      e.currentTarget.style.transform = "translateY(-2px)";
+                      e.currentTarget.style.boxShadow = "0 6px 0px #26802E";
+                    }}
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M10 19l-7-7m0 0l7-7m-7 7h18"
+                      ></path>
+                    </svg>
+                    ກັບຄືນໜ້າເລືອກ
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Placeholder ເມື່ອບໍ່ມີ Link */}
+            {!finalSrc && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-50 text-gray-400 z-0">
+                <Icons.Globe size={64} className="mb-4 text-emerald-200" />
+                <h3 className="text-xl font-bold text-gray-500">
+                  Iframe Container: {title}
+                </h3>
+              </div>
+            )}
+
+            {/* ໂຕສະແດງໜ້າເວັບ (Iframe) */}
+            <iframe
+              id="main-frame"
+              src={finalSrc}
+              title={title}
+              className="w-full flex-1 relative z-10 border-none bg-transparent"
+            />
+          </div>
+        );
+      };
+
+      // ==========================================
+      // Component ຍ່ອຍ: ສຳລັບດຶງ ແລະ ສະແດງກຣາຟຂອງແຕ່ລະສາຂາ
+      // ==========================================
+      const BranchChartCard = ({ branch, viewType }) => {
+        const [monthlySales, setMonthlySales] = React.useState([]);
+        const [loading, setLoading] = React.useState(true);
+
+        React.useEffect(() => {
+          fetch(`./api/api_branch_monthly.php?branch_id=${branch.id}`)
+            .then((res) => res.json())
+            .then((data) => {
+              if (data.status === "success") {
+                setMonthlySales(data.data);
+              }
+              setLoading(false);
+            })
+            .catch((err) => {
+              console.error(err);
+              setLoading(false);
+            });
+        }, [branch.id]);
+
+        // 🌟 ກຳນົດຄ່າກຣາຟຕາມຄ່າທີ່ຖືກສົ່ງມາຈາກໜ້າຫຼັກ (viewType)
+        const getChartConfig = () => {
+          switch (viewType) {
+            case "ce":
+              return {
+                dataKey: "ce_sales",
+                color: "#3b82f6",
+                name: "ເຄື່ອງໃຊ້ໄຟຟ້າ (CE)",
+              };
+            case "im":
+              return {
+                dataKey: "im_sales",
+                color: "#a855f7",
+                name: "ມືຖື (IM)",
+              };
+            default:
+              return { dataKey: "sales", color: "#10b981", name: "ຍອດຂາຍລວມ" };
+          }
+        };
+
+        const chartConfig = getChartConfig();
+
+        return (
+          <div className="bg-white p-5 rounded-3xl shadow-sm border border-emerald-100 hover:shadow-md transition-shadow flex flex-col h-[320px]">
+            <div className="flex items-center gap-3 mb-4 border-b border-gray-50 pb-3">
+              <div className="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center shadow-inner shrink-0">
+                <branch.icon size={24} className="text-emerald-600" />
+              </div>
+              <div className="overflow-hidden">
+                <h3
+                  className="font-bold text-gray-800 text-sm truncate"
+                  title={branch.name}
+                >
+                  {branch.name}
+                </h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  ID: {branch.id}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex-1 w-full min-h-0 relative">
+              {loading ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <div
+                    className="loader-spinner"
+                    style={{
+                      width: "30px",
+                      height: "30px",
+                      borderWidth: "3px",
+                    }}
+                  ></div>
+                </div>
+              ) : (
+                <Recharts.ResponsiveContainer width="100%" height="100%">
+                  <Recharts.BarChart
+                    data={monthlySales}
+                    margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                  >
+                    <Recharts.CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="#f9fafb"
+                    />
+                    <Recharts.XAxis
+                      dataKey="month"
+                      tick={{ fill: "#9ca3af", fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Recharts.YAxis
+                      tick={{ fill: "#9ca3af", fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(value) =>
+                        `$${value >= 1000 ? (value / 1000).toFixed(0) + "k" : value}`
+                      }
+                    />
+                    <Recharts.Tooltip
+                      cursor={{ fill: "#f8fafc" }}
+                      formatter={(value) => [
+                        new Intl.NumberFormat("en-US", {
+                          style: "currency",
+                          currency: "USD",
+                          maximumFractionDigits: 0,
+                        }).format(value),
+                        chartConfig.name,
+                      ]}
+                    />
+                    <Recharts.Bar
+                      dataKey={chartConfig.dataKey}
+                      fill={chartConfig.color}
+                      radius={[4, 4, 0, 0]}
+                      barSize={24}
+                    />
+                  </Recharts.BarChart>
+                </Recharts.ResponsiveContainer>
+              )}
+            </div>
+          </div>
+        );
+      };
+
+      // ==========================================
+      // 1. Component ສຳລັບ Branch Dashboard (ໜ້າຫຼັກສາຂາ)
+      // ==========================================
+      const BranchDashboard = () => {
+        // 🌟 ເພີ່ມ State ໄວ້ບ່ອນນີ້ ເພື່ອຄວບຄຸມທຸກສາຂາພ້ອມກັນ
+        const [globalViewType, setGlobalViewType] = React.useState("all");
+
+        const BRANCHES = [
+          { id: "1895", name: "LTH Store Khounta (LTH KT)", icon: Icons.Store },
+          { id: "2064", name: "LTH Phonhong (LTH PH)", icon: Icons.Store },
+          { id: "2132", name: "LTH Savannakhet", icon: Icons.MapPin },
+          { id: "2135", name: "LTH Luangprabang", icon: Icons.MapPin },
+          { id: "2215", name: "LTH Big C Plaza", icon: Icons.Store },
+          {
+            id: "2242",
+            name: "Mongo Phone Dongpalane SH",
+            icon: Icons.Smartphone,
+          },
+          { id: "2265", name: "Mango Trust (ID:2265)", icon: Icons.Store },
+          { id: "1560", name: "LTH Sales Booth", icon: Icons.Smartphone },
+          { id: "1940", name: "LTH Store Dongdok", icon: Icons.Smartphone },
+          { id: "851", name: "Samsung Dongpalane", icon: Icons.Smartphone },
+          { id: "852", name: "LTH Store Dongpalane", icon: Icons.Smartphone },
+          {
+            id: "2376",
+            name: "Samsung Dongpalane Vat",
+            icon: Icons.Smartphone,
+          },
+          { id: "2166", name: "LTH Online", icon: Icons.Smartphone },
+        ];
+
+        return (
+          <div className="p-6 bg-gray-50/30 min-h-screen">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
+              <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                <Icons.Grid className="text-emerald-600" size={28} />{" "}
+                ຍອດຂາຍລາຍເດືອນແຍກແຕ່ລະສາຂາ RSD
+              </h2>
+
+              {/* 🌟 ປຸ່ມກົດຄວບຄຸມລວມທຸກກຣາຟ 🌟 */}
+              <div className="flex bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm w-fit">
+                <button
+                  onClick={() => setGlobalViewType("all")}
+                  className={`px-5 py-2 text-sm font-bold rounded-lg transition-all flex items-center gap-2 ${
+                    globalViewType === "all"
+                      ? "bg-emerald-500 text-white shadow-md"
+                      : "text-gray-500 hover:text-emerald-600 hover:bg-emerald-50"
+                  }`}
+                >
+                  <Icons.BarChart3 size={16} /> ຍອດລວມ
+                </button>
+                <button
+                  onClick={() => setGlobalViewType("ce")}
+                  className={`px-5 py-2 text-sm font-bold rounded-lg transition-all flex items-center gap-2 ${
+                    globalViewType === "ce"
+                      ? "bg-blue-500 text-white shadow-md"
+                      : "text-gray-500 hover:text-blue-600 hover:bg-blue-50"
+                  }`}
+                >
+                  <Icons.Monitor size={16} /> ສະເພາະ CE
+                </button>
+                <button
+                  onClick={() => setGlobalViewType("im")}
+                  className={`px-5 py-2 text-sm font-bold rounded-lg transition-all flex items-center gap-2 ${
+                    globalViewType === "im"
+                      ? "bg-purple-500 text-white shadow-md"
+                      : "text-gray-500 hover:text-purple-600 hover:bg-purple-50"
+                  }`}
+                >
+                  <Icons.Smartphone size={16} /> ສະເພາະ IM
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+              {BRANCHES.map((branch) => (
+                // 🌟 ສົ່ງຄ່າ globalViewType ລົງໄປໃຫ້ແຕ່ລະກ່ອງ
+                <BranchChartCard
+                  key={branch.id}
+                  branch={branch}
+                  viewType={globalViewType}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      };
+      // ==========================================
+      // 2. Component DashboardHome ຫຼັກ (ລວມ Company + Branch)
+      // ==========================================
+      const DashboardHome = ({ userRole }) => {
+        const [dashboardView, setDashboardView] = React.useState("company");
+        // 👇 ເພີ່ມ State ນີ້ເຂົ້າໄປໃໝ່ 👇
+        const [selectedDept, setSelectedDept] = React.useState("rsd");
+        const [loading, setLoading] = React.useState(true);
+        const [chartData, setChartData] = React.useState([]);
+        const [summary, setSummary] = React.useState({
+          actual: "$0.00",
+          progress: "0% ຈາກເດືອນທີ່ແລ້ວ",
+        });
+
+        // ກວດເຊັກສິດການເຂົ້າເຖິງ
+        const safeRole = userRole ? userRole.toLowerCase().trim() : "";
+        const isAuthorized = ["management", "mgr", "admin"].includes(safeRole);
+
+        // State ເປົ້າໝາຍ
+        const [annualTargetData, setAnnualTargetData] = React.useState({
+          totalActual: 0,
+          percentAchieved: 0,
+          remainingAmount: 30400000,
+          percentRemaining: 100,
+        });
+        const [ceTargetData, setCeTargetData] = React.useState({
+          totalActual: 0,
+          percentAchieved: 0,
+          remainingAmount: 3470000,
+          percentRemaining: 100,
+        });
+        const [imTargetData, setImTargetData] = React.useState({
+          totalActual: 0,
+          percentAchieved: 0,
+          remainingAmount: 26930000,
+          percentRemaining: 100,
+        });
+        const [onlineTargetData, setOnlineTargetData] = React.useState({
+          totalActual: 0,
+          percentAchieved: 0,
+          remainingAmount: 1626000,
+          percentRemaining: 100,
+        });
+
+        // 👇 ເພີ່ມ State ສຳລັບເປົ້າໝາຍສາຂາ (Branch Target)
+        const [branchTargetData, setBranchTargetData] = React.useState({
+          totalActual: 0,
+          percentAchieved: 0,
+          remainingAmount: 3370000,
+          percentRemaining: 100,
+        });
+
+        React.useEffect(() => {
+          if (isAuthorized) {
+            setLoading(true); // 👈 ເພີ່ມແຖວນີ້ເພື່ອສະແດງໜ້າໂຫຼດຕອນປ່ຽນພະແນກ
+            fetchActualSalesData();
+            fetchBranchSalesData(); // ດຶງຂໍ້ມູນສາຂາເພີ່ມ
+          } else {
+            setLoading(false);
+          }
+        }, [isAuthorized, selectedDept]);
+
+        const fetchActualSalesData = async () => {
+          try {
+            // ສົ່ງຄ່າ selectedDept ໄປນຳ URL ເພື່ອໃຫ້ API ດຶງຂໍ້ມູນຖືກ Database
+            const response = await fetch(
+              `./api/api_dashboard_stats.php?dept=${selectedDept}`,
+            );
+            const data = await response.json();
+            const safeData = Array.isArray(data) ? data : [];
+            setChartData(safeData);
+
+            // 🌟 ກຳນົດ Target ແຍກຕາມພະແນກ (Ono ສາມາດປ່ຽນຕົວເລກແທ້ໃສ່ໄດ້ເລີຍ)
+            let TARGET_ANNUAL = 0;
+            let TARGET_CE = 0;
+            let TARGET_IM = 0;
+            let TARGET_ONLINE = 0;
+
+            if (selectedDept === "rsd") {
+              TARGET_ANNUAL = 30400000;
+              TARGET_CE = 3470000;
+              TARGET_IM = 26930000;
+              TARGET_ONLINE = 1626000;
+            } else if (selectedDept === "csd") {
+              TARGET_ANNUAL = 13967451; // 👉 ເອົາຕົວເລກ Target ລວມ ຂອງ CSD ມາໃສ່
+              TARGET_CE = 0; // 👉 Target CE ຂອງ CSD
+              TARGET_IM = 13000000; // 👉 Target IM ຂອງ CSD
+              TARGET_ONLINE = 0; // (CSD ບໍ່ມີ Online ໃສ່ 0)
+            } else if (selectedDept === "opp") {
+              TARGET_ANNUAL = 10000000; // 👉 ເອົາຕົວເລກ Target ລວມ ຂອງ OPP ມາໃສ່
+              TARGET_CE = 1500000; // 👉 Target CE ຂອງ OPP
+              TARGET_IM = 8500000; // 👉 Target IM ຂອງ OPP
+              TARGET_ONLINE = 0; // (OPP ບໍ່ມີ Online ໃສ່ 0)
+            }
+
+            // 1. Annual (ຄຳນວນຈາກ TARGET_ANNUAL ໃໝ່)
+            const totalActualSum = safeData.reduce(
+              (sum, item) => sum + (parseFloat(item.Actual) || 0),
+              0,
+            );
+            const percentAchieved =
+              TARGET_ANNUAL > 0
+                ? ((totalActualSum / TARGET_ANNUAL) * 100).toFixed(1)
+                : 0;
+            let remainingAmount = Math.max(TARGET_ANNUAL - totalActualSum, 0);
+
+            setAnnualTargetData({
+              totalActual: totalActualSum,
+              percentAchieved,
+              remainingAmount,
+              percentRemaining: Math.max((100 - percentAchieved).toFixed(1), 0),
+            });
+
+            // 2. CE (ຄຳນວນຈາກ TARGET_CE ໃໝ່)
+            const totalCeActualSum = safeData.reduce(
+              (sum, item) => sum + (parseFloat(item.CeActual) || 0),
+              0,
+            );
+            const cePercentAchieved =
+              TARGET_CE > 0
+                ? ((totalCeActualSum / TARGET_CE) * 100).toFixed(1)
+                : 0;
+            let ceRemainingAmount = Math.max(TARGET_CE - totalCeActualSum, 0);
+            setCeTargetData({
+              totalActual: totalCeActualSum,
+              percentAchieved: cePercentAchieved,
+              remainingAmount: ceRemainingAmount,
+              percentRemaining: Math.max(
+                (100 - cePercentAchieved).toFixed(1),
+                0,
+              ),
+            });
+
+            // 3. IM (ຄຳນວນຈາກ TARGET_IM ໃໝ່)
+            const totalImActualSum = safeData.reduce(
+              (sum, item) => sum + (parseFloat(item.ImActual) || 0),
+              0,
+            );
+            const imPercentAchieved =
+              TARGET_IM > 0
+                ? ((totalImActualSum / TARGET_IM) * 100).toFixed(1)
+                : 0;
+            let imRemainingAmount = Math.max(TARGET_IM - totalImActualSum, 0);
+            setImTargetData({
+              totalActual: totalImActualSum,
+              percentAchieved: imPercentAchieved,
+              remainingAmount: imRemainingAmount,
+              percentRemaining: Math.max(
+                (100 - imPercentAchieved).toFixed(1),
+                0,
+              ),
+            });
+
+            // 4. Online (ຄຳນວນຈາກ TARGET_ONLINE ໃໝ່)
+            const totalOnlineActualSum = safeData.reduce(
+              (sum, item) => sum + (parseFloat(item.OnlineActual) || 0),
+              0,
+            );
+            const onlinePercentAchieved =
+              TARGET_ONLINE > 0
+                ? ((totalOnlineActualSum / TARGET_ONLINE) * 100).toFixed(1)
+                : 0;
+            let onlineRemainingAmount = Math.max(
+              TARGET_ONLINE - totalOnlineActualSum,
+              0,
+            );
+            setOnlineTargetData({
+              totalActual: totalOnlineActualSum,
+              percentAchieved: onlinePercentAchieved,
+              remainingAmount: onlineRemainingAmount,
+              percentRemaining: Math.max(
+                (100 - onlinePercentAchieved).toFixed(1),
+                0,
+              ),
+            });
+
+            // Monthly progress (ສ່ວນນີ້ປະໄວ້ຄືເກົ່າ)
+            const currentMonthIndex = new Date().getMonth();
+            const currentActual = safeData[currentMonthIndex]?.Actual || 0;
+            let previousActual =
+              currentMonthIndex > 0
+                ? safeData[currentMonthIndex - 1]?.Actual || 0
+                : 0;
+            let progressText = "0% ຈາກເດືອນທີ່ແລ້ວ";
+            if (previousActual > 0) {
+              const percentChange =
+                ((currentActual - previousActual) / previousActual) * 100;
+              progressText = `${percentChange > 0 ? "+" : ""}${percentChange.toFixed(1)}% ຈາກເດືອນທີ່ແລ້ວ`;
+            }
+
+            setSummary({
+              actual: new Intl.NumberFormat("en-US", {
+                style: "currency",
+                currency: "USD",
+                maximumFractionDigits: 2,
+              }).format(currentActual),
+              progress: progressText,
+            });
+
+            setLoading(false);
+          } catch (err) {
+            console.error("Error fetching dashboard data:", err);
+            setLoading(false);
+          }
+        };
+
+        // 👇 ຟັງຊັນໃໝ່: ດຶງຂໍ້ມູນຍອດຂາຍລວມທຸກສາຂາ
+        const fetchBranchSalesData = async () => {
+          try {
+            // ເພີ່ມການສົ່ງ Parameter ເພື່ອໃຫ້ API ຮູ້ວ່າຕ້ອງດຶງ Database ໃດ
+            const response = await fetch(
+              `./api/api_branch_stats.php?dept=${selectedDept}`,
+            );
+            const data = await response.json();
+            if (data.status === "success") {
+              const TARGET_BRANCH = 3370000;
+
+              // 🌟 ລະບຸ ID ສະເພາະສາຂາ Retail ທີ່ຕ້ອງການໃຫ້ນັບເຂົ້າໃນເປົ້າໝາຍ 3.37 ລ້ານ
+              const targetBranchIds = [
+                "1895",
+                "2064",
+                "2132",
+                "2135",
+                "2215",
+                "2227",
+                "2242",
+                "2265",
+                "7",
+                "5",
+                "1",
+              ];
+
+              // 🌟 ລວມຍອດຂາຍສະເພາະສາຂາທີ່ຢູ່ໃນ targetBranchIds ເທົ່ານັ້ນ
+              const totalBranchActual = data.data
+                .filter((item) => targetBranchIds.includes(item.customer_id)) // ກັ່ນຕອງກ່ອນບວກ
+                .reduce(
+                  (sum, item) => sum + (parseFloat(item.total_spent) || 0),
+                  0,
+                );
+
+              const percentAchieved =
+                TARGET_BRANCH > 0
+                  ? ((totalBranchActual / TARGET_BRANCH) * 100).toFixed(1)
+                  : 0;
+              const remainingAmount = Math.max(
+                TARGET_BRANCH - totalBranchActual,
+                0,
+              );
+
+              setBranchTargetData({
+                totalActual: totalBranchActual,
+                percentAchieved,
+                remainingAmount,
+                percentRemaining: Math.max(
+                  (100 - percentAchieved).toFixed(1),
+                  0,
+                ),
+              });
+            }
+          } catch (err) {
+            console.error("Error fetching branch target:", err);
+          }
+        };
+
+        if (loading) {
+          return (
+            <div className="flex flex-col items-center justify-center min-h-[450px] w-full bg-white rounded-2xl shadow-sm border border-emerald-50">
+              <div className="loader-spinner"></div>
+              <p className="mt-4 text-emerald-600 font-bold animate-pulse text-lg">
+                ກຳລັງດຶງຂໍ້ມູນ Dashboard...
+              </p>
+            </div>
+          );
+        }
+
+        if (!isAuthorized) return null;
+        if (!isAuthorized) {
+          return (
+            <div className="flex flex-col items-center justify-center min-h-[500px] w-full bg-white rounded-3xl shadow-sm border border-emerald-100 p-8 text-center">
+              <div className="w-24 h-24 bg-emerald-50 rounded-full flex items-center justify-center mb-6">
+                <Icons.ShieldCheck size={48} className="text-emerald-500" />
+              </div>
+              <h2 className="text-3xl font-bold text-gray-800 mb-2">
+                ຍິນດີຕ້ອນຮັບສູ່ LTH ERP
+              </h2>
+              <p className="text-gray-500 max-w-md">
+                ທ່ານໄດ້ເຂົ້າສູ່ລະບົບສຳເລັດແລ້ວ.
+                ກະລຸນາເລືອກເມນູທີ່ແຖບດ້ານຊ້າຍມືເພື່ອເລີ່ມຕົ້ນການໃຊ້ງານລະບົບຕາມສິດຂອງທ່ານ.
+              </p>
+            </div>
+          );
+        }
+        // 👇 🌟 1. ເອົາໂຄດນີ້ມາວາງໄວ້ບ່ອນນີ້ (ກ່ອນ return) 🌟 👇
+        let uiTargetAnnual = 30400000;
+        let uiTargetCe = 3470000;
+        let uiTargetIm = 26930000;
+
+        if (selectedDept === "csd") {
+          uiTargetAnnual = 6843692.82;
+          uiTargetCe = 2000000;
+          uiTargetIm = 13000000;
+        } else if (selectedDept === "opp") {
+          uiTargetAnnual = 10000000;
+          uiTargetCe = 1500000;
+          uiTargetIm = 8500000;
+        }
+        // 👆 ------------------------------------------ 👆
+
+        return (
+          <div className="p-6 space-y-6">
+            {/* 👇 ເພີ່ມປຸ່ມເລືອກ 3 ພະແນກບ່ອນນີ້ 👇 */}
+            <div className="flex bg-gray-100 rounded-xl p-1 shadow-inner border border-gray-200 w-fit mb-4">
+              <button
+                onClick={() => setSelectedDept("rsd")}
+                className={`px-8 py-2 rounded-lg text-sm font-bold transition-all ${
+                  selectedDept === "rsd"
+                    ? "bg-emerald-600 text-white shadow-md"
+                    : "text-gray-500 hover:text-emerald-600"
+                }`}
+              >
+                RSD
+              </button>
+              <button
+                onClick={() => setSelectedDept("csd")}
+                className={`px-8 py-2 rounded-lg text-sm font-bold transition-all ${
+                  selectedDept === "csd"
+                    ? "bg-blue-600 text-white shadow-md"
+                    : "text-gray-500 hover:text-blue-600"
+                }`}
+              >
+                CSD
+              </button>
+              <button
+                onClick={() => setSelectedDept("opp")}
+                className={`px-8 py-2 rounded-lg text-sm font-bold transition-all ${
+                  selectedDept === "opp"
+                    ? "bg-orange-500 text-white shadow-md"
+                    : "text-gray-500 hover:text-orange-500"
+                }`}
+              >
+                OPP
+              </button>
+            </div>
+            {/* 👆 ສິ້ນສຸດການເພີ່ມປຸ່ມ 👆 */}
+            {/* ແຖບ Tab ສະຫຼັບໜ້າ Company / Branch */}
+            <div className="flex bg-white rounded-xl p-1 shadow-sm border border-emerald-200 w-fit">
+              <button
+                onClick={() => setDashboardView("company")}
+                className={`px-6 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 ${
+                  dashboardView === "company"
+                    ? "bg-emerald-600 text-white shadow-md"
+                    : "text-gray-500 hover:text-emerald-600 hover:bg-emerald-50"
+                }`}
+              >
+                <Icons.LayoutDashboard size={18} /> ພາບລວມບໍລິສັດ (Company)
+              </button>
+              <button
+                onClick={() => setDashboardView("branch")}
+                className={`px-6 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2 ${
+                  dashboardView === "branch"
+                    ? "bg-emerald-600 text-white shadow-md"
+                    : "text-gray-500 hover:text-emerald-600 hover:bg-emerald-50"
+                }`}
+              >
+                <Icons.Store size={18} /> ຍອດຂາຍແຕ່ລະສາຂາ (Branches)
+              </button>
+            </div>
+
+            {dashboardView === "branch" ? (
+              <div className="bg-white rounded-3xl border border-emerald-100 shadow-sm overflow-hidden min-h-[500px]">
+                <BranchDashboard />
+              </div>
+            ) : (
+              <React.Fragment>
+                {/* ແຖບເປົ້າໝາຍລວມທັງໝົດ */}
+                <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100/50 w-full">
+                  <div className="flex flex-col md:flex-row justify-between md:items-end mb-4 gap-4">
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <Icons.TrendingUp
+                          className="text-emerald-600"
+                          size={20}
+                        />
+                        ເປົ້າໝາຍຍອດຂາຍທັງປີ (Overall Target)
+                      </h3>
+                      <p className="text-sm text-gray-500 mt-1">
+                        ຍອດຂາຍສະສົມ:{" "}
+                        <span className="font-bold text-emerald-600 text-lg">
+                          {new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(annualTargetData.totalActual)}
+                        </span>{" "}
+                        <span className="text-gray-400">
+                          /{" "}
+                          {new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(uiTargetAnnual)}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="text-left md:text-right">
+                      <p className="text-3xl font-black text-emerald-600">
+                        {annualTargetData.percentAchieved}%
+                      </p>
+                      <p className="text-sm font-medium text-orange-500 bg-orange-50 px-3 py-1 rounded-full inline-block mt-1">
+                        ຍັງເຫຼືອ:{" "}
+                        {new Intl.NumberFormat("en-US", {
+                          style: "currency",
+                          currency: "USD",
+                        }).format(annualTargetData.remainingAmount)}{" "}
+                        ({annualTargetData.percentRemaining}%)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="relative w-full h-8 bg-gray-100 rounded-full overflow-hidden shadow-inner border border-gray-200">
+                    <div
+                      className="absolute top-0 left-0 h-full bg-gradient-to-r from-emerald-400 to-emerald-500 transition-all duration-1000 ease-out flex items-center justify-end px-3"
+                      style={{
+                        width: `${Math.min(annualTargetData.percentAchieved, 100)}%`,
+                      }}
+                    >
+                      {annualTargetData.percentAchieved > 3 && (
+                        <span className="text-xs font-bold text-white drop-shadow-sm">
+                          {annualTargetData.percentAchieved}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 👇 ປ່ຽນເປັນ Grid 4 ຖັນ ເພື່ອເພີ່ມກ່ອງຂອງສາຂາ (Retail/Branches Target) 👇 */}
+                <div
+                  className={`grid grid-cols-1 md:grid-cols-2 ${selectedDept === "rsd" ? "xl:grid-cols-4" : "xl:grid-cols-3"} gap-6`}
+                >
+                  {/* Branch Target (ກ່ອງໃໝ່ທີ່ເພີ່ມເຂົ້າມາ) */}
+                  <div className="bg-white p-6 rounded-xl shadow-sm border border-pink-100/50 w-full">
+                    <div className="flex flex-col md:flex-row justify-between md:items-end mb-4 gap-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                          <Icons.Store className="text-pink-600" size={20} />{" "}
+                          ເປົ້າໝາຍສາຂາ (Branches)
+                        </h3>
+                        <p className="text-sm text-gray-500 mt-1">
+                          ຍອດຂາຍສະສົມ:{" "}
+                          <span className="font-bold text-pink-600 text-lg">
+                            {new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(branchTargetData.totalActual)}
+                          </span>{" "}
+                          <span className="text-gray-400 block lg:inline">
+                            / $3,370,000.00
+                          </span>
+                        </p>
+                      </div>
+                      <div className="text-left md:text-right">
+                        <p className="text-3xl font-black text-pink-600">
+                          {branchTargetData.percentAchieved}%
+                        </p>
+                      </div>
+                    </div>
+                    <div className="relative w-full h-8 bg-gray-100 rounded-full overflow-hidden shadow-inner border border-gray-200">
+                      <div
+                        className="absolute top-0 left-0 h-full bg-gradient-to-r from-pink-400 to-pink-500 transition-all duration-1000 ease-out flex items-center justify-end px-3"
+                        style={{
+                          width: `${Math.min(branchTargetData.percentAchieved, 100)}%`,
+                        }}
+                      >
+                        {branchTargetData.percentAchieved > 5 && (
+                          <span className="text-xs font-bold text-white drop-shadow-sm">
+                            {branchTargetData.percentAchieved}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* CE Target */}
+                  <div className="bg-white p-6 rounded-xl shadow-sm border border-blue-100/50 w-full">
+                    <div className="flex flex-col md:flex-row justify-between md:items-end mb-4 gap-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                          <Icons.Monitor className="text-blue-600" size={20} />{" "}
+                          ເປົ້າໝາຍ (CE)
+                        </h3>
+                        <p className="text-sm text-gray-500 mt-1">
+                          ຍອດຂາຍສະສົມ:{" "}
+                          <span className="font-bold text-blue-600 text-lg">
+                            {new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(ceTargetData.totalActual)}
+                          </span>{" "}
+                          <span className="text-gray-400 block lg:inline">
+                            /{" "}
+                            {new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(uiTargetCe)}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="text-left md:text-right">
+                        <p className="text-3xl font-black text-blue-600">
+                          {ceTargetData.percentAchieved}%
+                        </p>
+                      </div>
+                    </div>
+                    <div className="relative w-full h-8 bg-gray-100 rounded-full overflow-hidden shadow-inner border border-gray-200">
+                      <div
+                        className="absolute top-0 left-0 h-full bg-gradient-to-r from-blue-400 to-blue-500 transition-all duration-1000 ease-out flex items-center justify-end px-3"
+                        style={{
+                          width: `${Math.min(ceTargetData.percentAchieved, 100)}%`,
+                        }}
+                      >
+                        {ceTargetData.percentAchieved > 5 && (
+                          <span className="text-xs font-bold text-white drop-shadow-sm">
+                            {ceTargetData.percentAchieved}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* IM Target */}
+                  <div className="bg-white p-6 rounded-xl shadow-sm border border-purple-100/50 w-full">
+                    <div className="flex flex-col md:flex-row justify-between md:items-end mb-4 gap-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                          <Icons.Smartphone
+                            className="text-purple-600"
+                            size={20}
+                          />{" "}
+                          ເປົ້າໝາຍ (IM)
+                        </h3>
+                        <p className="text-sm text-gray-500 mt-1">
+                          ຍອດຂາຍສະສົມ:{" "}
+                          <span className="font-bold text-purple-600 text-lg">
+                            {new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(imTargetData.totalActual)}
+                          </span>{" "}
+                          <span className="text-gray-400 block lg:inline">
+                            /{" "}
+                            {new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(uiTargetIm)}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="text-left md:text-right">
+                        <p className="text-3xl font-black text-purple-600">
+                          {imTargetData.percentAchieved}%
+                        </p>
+                      </div>
+                    </div>
+                    <div className="relative w-full h-8 bg-gray-100 rounded-full overflow-hidden shadow-inner border border-gray-200">
+                      <div
+                        className="absolute top-0 left-0 h-full bg-gradient-to-r from-purple-400 to-purple-500 transition-all duration-1000 ease-out flex items-center justify-end px-3"
+                        style={{
+                          width: `${Math.min(imTargetData.percentAchieved, 100)}%`,
+                        }}
+                      >
+                        {imTargetData.percentAchieved > 5 && (
+                          <span className="text-xs font-bold text-white drop-shadow-sm">
+                            {imTargetData.percentAchieved}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 👇 2. ເອົາເງື່ອນໄຂ {selectedDept === "rsd" && ( ... )} ມາຫຸ້ມກ່ອງ Online ໄວ້ 👇 */}
+                  {selectedDept === "rsd" && (
+                    <div className="bg-white p-6 rounded-xl shadow-sm border border-orange-100/50 w-full">
+                      <div className="flex flex-col md:flex-row justify-between md:items-end mb-4 gap-4">
+                        <div>
+                          <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                            <Icons.ShoppingCart
+                              className="text-orange-500"
+                              size={20}
+                            />{" "}
+                            ເປົ້າໝາຍ (Online)
+                          </h3>
+                          <p className="text-sm text-gray-500 mt-1">
+                            ຍອດຂາຍສະສົມ:{" "}
+                            <span className="font-bold text-orange-500 text-lg">
+                              {new Intl.NumberFormat("en-US", {
+                                style: "currency",
+                                currency: "USD",
+                              }).format(onlineTargetData.totalActual)}
+                            </span>{" "}
+                            <span className="text-gray-400 block lg:inline">
+                              / $1,626,000.00
+                            </span>
+                          </p>
+                        </div>
+                        <div className="text-left md:text-right">
+                          <p className="text-3xl font-black text-orange-500">
+                            {onlineTargetData.percentAchieved}%
+                          </p>
+                        </div>
+                      </div>
+                      <div className="relative w-full h-8 bg-gray-100 rounded-full overflow-hidden shadow-inner border border-gray-200">
+                        <div
+                          className="absolute top-0 left-0 h-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-1000 ease-out flex items-center justify-end px-3"
+                          style={{
+                            width: `${Math.min(onlineTargetData.percentAchieved, 100)}%`,
+                          }}
+                        >
+                          {onlineTargetData.percentAchieved > 5 && (
+                            <span className="text-xs font-bold text-white drop-shadow-sm">
+                              {onlineTargetData.percentAchieved}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {/* 👆 ສິ້ນສຸດການຫຸ້ມກ່ອງ Online 👆 */}
+                </div>
+
+                {/* ກຣາຟແທ່ງ */}
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mt-6">
+                  {/* Overall Chart */}
+                  <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100/50 w-full">
+                    <h3 className="text-md font-bold text-gray-800 mb-4 flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full bg-emerald-500"></span>{" "}
+                      ຍອດຂາຍລວມ (Overall)
+                    </h3>
+                    <div className="h-64">
+                      <Recharts.ResponsiveContainer width="100%" height="100%">
+                        <Recharts.BarChart
+                          data={chartData}
+                          margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
+                        >
+                          <Recharts.CartesianGrid
+                            strokeDasharray="3 3"
+                            vertical={false}
+                            stroke="#f0fdf4"
+                          />
+                          <Recharts.XAxis
+                            dataKey="name"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: "#6b7280", fontSize: 12 }}
+                          />
+                          <Recharts.YAxis
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: "#6b7280", fontSize: 11 }}
+                            tickFormatter={(value) =>
+                              `$${value >= 1000000 ? (value / 1000000).toFixed(1) + "M" : value >= 1000 ? (value / 1000).toFixed(0) + "k" : value}`
+                            }
+                          />
+                          <Recharts.Tooltip
+                            cursor={{ fill: "#ecfdf5" }}
+                            formatter={(value) =>
+                              new Intl.NumberFormat("en-US", {
+                                style: "currency",
+                                currency: "USD",
+                              }).format(value)
+                            }
+                          />
+                          <Recharts.Bar
+                            dataKey="Actual"
+                            fill="#10b981"
+                            name="Overall"
+                            radius={[4, 4, 0, 0]}
+                            barSize={35}
+                          />
+                        </Recharts.BarChart>
+                      </Recharts.ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  {/* CE Chart */}
+                  <div className="bg-white p-6 rounded-xl shadow-sm border border-blue-100/50 w-full">
+                    <h3 className="text-md font-bold text-gray-800 mb-4 flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full bg-blue-500"></span>{" "}
+                      ເຄື່ອງໃຊ້ໄຟຟ້າ (CE)
+                    </h3>
+                    <div className="h-64">
+                      <Recharts.ResponsiveContainer width="100%" height="100%">
+                        <Recharts.BarChart
+                          data={chartData}
+                          margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
+                        >
+                          <Recharts.CartesianGrid
+                            strokeDasharray="3 3"
+                            vertical={false}
+                            stroke="#eff6ff"
+                          />
+                          <Recharts.XAxis
+                            dataKey="name"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: "#6b7280", fontSize: 12 }}
+                          />
+                          <Recharts.YAxis
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: "#6b7280", fontSize: 11 }}
+                            tickFormatter={(value) =>
+                              `$${value >= 1000000 ? (value / 1000000).toFixed(1) + "M" : value >= 1000 ? (value / 1000).toFixed(0) + "k" : value}`
+                            }
+                          />
+                          <Recharts.Tooltip
+                            cursor={{ fill: "#eff6ff" }}
+                            formatter={(value) =>
+                              new Intl.NumberFormat("en-US", {
+                                style: "currency",
+                                currency: "USD",
+                              }).format(value)
+                            }
+                          />
+                          <Recharts.Bar
+                            dataKey="CeActual"
+                            fill="#3b82f6"
+                            name="CE"
+                            radius={[4, 4, 0, 0]}
+                            barSize={35}
+                          />
+                        </Recharts.BarChart>
+                      </Recharts.ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  {/* IM Chart */}
+                  <div className="bg-white p-6 rounded-xl shadow-sm border border-purple-100/50 w-full">
+                    <h3 className="text-md font-bold text-gray-800 mb-4 flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full bg-purple-500"></span>{" "}
+                      ມືຖື & ໄອທີ (IM)
+                    </h3>
+                    <div className="h-64">
+                      <Recharts.ResponsiveContainer width="100%" height="100%">
+                        <Recharts.BarChart
+                          data={chartData}
+                          margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
+                        >
+                          <Recharts.CartesianGrid
+                            strokeDasharray="3 3"
+                            vertical={false}
+                            stroke="#faf5ff"
+                          />
+                          <Recharts.XAxis
+                            dataKey="name"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: "#6b7280", fontSize: 12 }}
+                          />
+                          <Recharts.YAxis
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: "#6b7280", fontSize: 11 }}
+                            tickFormatter={(value) =>
+                              `$${value >= 1000000 ? (value / 1000000).toFixed(1) + "M" : value >= 1000 ? (value / 1000).toFixed(0) + "k" : value}`
+                            }
+                          />
+                          <Recharts.Tooltip
+                            cursor={{ fill: "#faf5ff" }}
+                            formatter={(value) =>
+                              new Intl.NumberFormat("en-US", {
+                                style: "currency",
+                                currency: "USD",
+                              }).format(value)
+                            }
+                          />
+                          <Recharts.Bar
+                            dataKey="ImActual"
+                            fill="#a855f7"
+                            name="IM"
+                            radius={[4, 4, 0, 0]}
+                            barSize={35}
+                          />
+                        </Recharts.BarChart>
+                      </Recharts.ResponsiveContainer>
+                    </div>
+                  </div>
+                </div>
+              </React.Fragment>
+            )}
+          </div>
+        );
+      };
+      // ==========================================
+      // Component: ສຳລັບໜ້າ Stock Forecast (ແກ້ໄຂບັນຫາໜ້າຂາວແລ້ວ 100%)
+      // ==========================================
+      const StockForecastDashboard = () => {
+        const [data, setData] = React.useState([]);
+        const [loading, setLoading] = React.useState(true);
+
+        // 🌟 ຕັ້ງຄ່າ State ສຳລັບການເລືອກ
+        const [selectedType, setSelectedType] = React.useState("ALL");
+        const [selectedBrand, setSelectedBrand] = React.useState("ALL");
+        const [selectedColor, setSelectedColor] = React.useState("ALL");
+        const [searchQuery, setSearchQuery] = React.useState("");
+
+        React.useEffect(() => {
+          fetch("./api/api_forecast.php")
+            .then((res) => res.json())
+            .then((result) => {
+              // 🌟 ປ້ອງກັນ Error ກໍລະນີ API ບໍ່ສົ່ງ Array ມາ
+              if (result.status === "success" && Array.isArray(result.data)) {
+                setData(result.data);
+              } else {
+                setData([]);
+              }
+              setLoading(false);
+            })
+            .catch((err) => {
+              console.error("API Error:", err);
+              setData([]);
+              setLoading(false);
+            });
+        }, []);
+
+        // ຣີເຊັດຄ່າແບຣນ ແລະ ສີ ເມື່ອມີການປ່ຽນປະເພດ
+        React.useEffect(() => {
+          setSelectedBrand("ALL");
+          setSelectedColor("ALL");
+        }, [selectedType]);
+
+        // ຣີເຊັດຄ່າສີ ເມື່ອມີການປ່ຽນແບຣນ
+        React.useEffect(() => {
+          setSelectedColor("ALL");
+        }, [selectedBrand]);
+
+        const getRowColor = (status) => {
+          if (status === "CRITICAL") return "bg-red-50 text-red-700 font-bold";
+          if (status === "WARNING")
+            return "bg-orange-50 text-orange-700 font-medium";
+          return "text-gray-700";
+        };
+
+        if (loading) {
+          return (
+            <div className="flex flex-col items-center justify-center min-h-[400px] bg-white rounded-xl border border-emerald-100 p-6">
+              <div className="loader-spinner"></div>
+              <p className="mt-4 text-emerald-600 font-bold animate-pulse">
+                ກຳລັງຄຳນວນການຄາດຄະເນສະຕັອກ...
+              </p>
+            </div>
+          );
+        }
+
+        // 🌟 ປ້ອງກັນ Error ດ້ວຍການກວດສອບວ່າ data ເປັນ Array ສະເໝີ
+        const safeData = Array.isArray(data) ? data : [];
+
+        // ດຶງລາຍຊື່ສຳລັບ Dropdown
+        const itemTypes = [
+          "ALL",
+          ...new Set(safeData.map((item) => item.item_type)),
+        ].filter(Boolean);
+        const itemBrands = [
+          "ALL",
+          ...new Set(
+            safeData
+              .filter(
+                (item) =>
+                  selectedType === "ALL" || item.item_type === selectedType,
+              )
+              .map((item) => item.brand_id),
+          ),
+        ].filter(Boolean);
+        const itemColors = [
+          "ALL",
+          ...new Set(
+            safeData
+              .filter(
+                (item) =>
+                  (selectedType === "ALL" || item.item_type === selectedType) &&
+                  (selectedBrand === "ALL" || item.brand_id === selectedBrand),
+              )
+              .map((item) => item.color_id),
+          ),
+        ].filter(Boolean);
+
+        // 🌟 ກັ່ນຕອງຂໍ້ມູນສຳລັບສະແດງໃນຕາຕະລາງ
+        const filteredData = safeData.filter((item) => {
+          const matchType =
+            selectedType === "ALL" || item.item_type === selectedType;
+          const matchBrand =
+            selectedBrand === "ALL" || item.brand_id === selectedBrand;
+          const matchColor =
+            selectedColor === "ALL" || item.color_id === selectedColor;
+
+          // 🌟 ວິທີແກ້ໜ້າຂາວ: ບັງຄັບໃຫ້ຂໍ້ມູນເປັນ String (ຕົວໜັງສື) ກ່ອນໃຊ້ toLowerCase()
+          const searchLower = String(searchQuery || "").toLowerCase();
+          const codeStr = String(item.item_code || "").toLowerCase();
+          const nameStr = String(item.item_name || "").toLowerCase();
+
+          const matchSearch =
+            codeStr.includes(searchLower) || nameStr.includes(searchLower);
+
+          return matchType && matchBrand && matchColor && matchSearch;
+        });
+
+        return (
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100/50 w-full">
+            <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between mb-6 gap-4">
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 whitespace-nowrap">
+                <Icons.TrendingUp className="text-emerald-600" size={24} />
+                ຄາດຄະເນສະຕັອກ (Stock Forecast)
+              </h3>
+
+              <div className="flex flex-wrap items-center gap-3">
+                {/* ຊ່ອງຄົ້ນຫາ (Search Bar) */}
+                <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-gray-300 flex-1 sm:flex-none focus-within:border-emerald-500 focus-within:ring-1 focus-within:ring-emerald-500 transition-all">
+                  <Icons.Search size={16} className="text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="ຄົ້ນຫາລະຫັດ, ຊື່ສິນຄ້າ..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="bg-transparent text-sm text-gray-800 outline-none w-full sm:w-48 placeholder-gray-400"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery("")}
+                      className="text-gray-400 hover:text-red-500"
+                    >
+                      <Icons.X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Dropdown ປະເພດ */}
+                <div className="flex items-center gap-2 bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-100 flex-1 sm:flex-none">
+                  <Icons.Box size={16} className="text-emerald-600" />
+                  <span className="text-sm font-bold text-emerald-800 whitespace-nowrap">
+                    ປະເພດ:
+                  </span>
+                  <select
+                    value={selectedType}
+                    onChange={(e) => setSelectedType(e.target.value)}
+                    className="bg-transparent text-sm text-gray-700 font-medium outline-none cursor-pointer w-full sm:w-28"
+                  >
+                    {itemTypes.map((type, idx) => (
+                      <option key={idx} value={type}>
+                        {type === "ALL" ? "ທັງໝົດ" : type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Dropdown ແບຣນ */}
+                <div
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border flex-1 sm:flex-none transition-colors ${selectedType !== "ALL" && selectedBrand === "ALL" ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-100"}`}
+                >
+                  <Icons.BadgeCheck
+                    size={16}
+                    className={
+                      selectedType !== "ALL" && selectedBrand === "ALL"
+                        ? "text-amber-600"
+                        : "text-emerald-600"
+                    }
+                  />
+                  <span
+                    className={`text-sm font-bold whitespace-nowrap ${selectedType !== "ALL" && selectedBrand === "ALL" ? "text-amber-800" : "text-emerald-800"}`}
+                  >
+                    ແບຣນ:
+                  </span>
+                  <select
+                    value={selectedBrand}
+                    onChange={(e) => setSelectedBrand(e.target.value)}
+                    className="bg-transparent text-sm text-gray-700 font-medium outline-none cursor-pointer w-full sm:w-24"
+                  >
+                    {itemBrands.map((brand, idx) => (
+                      <option key={idx} value={brand}>
+                        {brand === "ALL" ? "ທັງໝົດ" : brand}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Dropdown ສີ */}
+                <div
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border flex-1 sm:flex-none transition-colors ${selectedBrand !== "ALL" && selectedColor === "ALL" ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-100"}`}
+                >
+                  <Icons.PackageSearch
+                    size={16}
+                    className={
+                      selectedBrand !== "ALL" && selectedColor === "ALL"
+                        ? "text-amber-600"
+                        : "text-emerald-600"
+                    }
+                  />
+                  <span
+                    className={`text-sm font-bold whitespace-nowrap ${selectedBrand !== "ALL" && selectedColor === "ALL" ? "text-amber-800" : "text-emerald-800"}`}
+                  >
+                    ສີ:
+                  </span>
+                  <select
+                    value={selectedColor}
+                    onChange={(e) => setSelectedColor(e.target.value)}
+                    className="bg-transparent text-sm text-gray-700 font-medium outline-none cursor-pointer w-full sm:w-24"
+                  >
+                    {itemColors.map((color, idx) => (
+                      <option key={idx} value={color}>
+                        {color === "ALL" ? "ທັງໝົດ" : color}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-gray-100">
+              <table className="w-full text-left text-sm whitespace-nowrap">
+                <thead className="bg-emerald-50 text-emerald-800 border-b border-emerald-200">
+                  <tr>
+                    <th className="p-4 font-bold">ລະຫັດສິນຄ້າ (Item Code)</th>
+                    <th className="p-4 font-bold">ແບຣນ / ປະເພດ / ສີ</th>
+                    <th className="p-4 font-bold text-center">
+                      ສະຕັອກປັດຈຸບັນ
+                    </th>
+                    <th className="p-4 font-bold text-center">
+                      ຍອດຂາຍສະເລ່ຍ/ມື້
+                    </th>
+                    <th className="p-4 font-bold text-center">
+                      ຄາດວ່າຈະໝົດໃນ (ມື້)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredData.length > 0 ? (
+                    filteredData.map((item, idx) => (
+                      <tr
+                        key={idx}
+                        className={`hover:bg-emerald-50/50 transition-colors ${getRowColor(item.status)}`}
+                      >
+                        <td className="p-4">
+                          <span className="font-bold text-gray-800">
+                            {item.item_code}
+                          </span>
+                          <br />
+                          <span className="text-xs text-gray-500 font-normal whitespace-pre-wrap leading-tight block max-w-xs">
+                            {item.item_name}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <span className="font-semibold text-emerald-700">
+                            {item.brand_id}
+                          </span>
+                          <br />
+                          <span className="text-xs text-gray-500">
+                            {item.item_type}{" "}
+                            <span className="text-emerald-300 mx-1">|</span> ສີ:{" "}
+                            <span className="font-medium text-gray-700">
+                              {item.color_id}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="p-4 text-center text-lg font-semibold">
+                          {item.current_stock}
+                        </td>
+                        <td className="p-4 text-center">
+                          {item.avg_daily_sales}
+                        </td>
+                        <td className="p-4 text-center">
+                          {item.days_left} ມື້
+                          {item.status === "CRITICAL" && (
+                            <span className="ml-2 bg-red-500 text-white text-[10px] px-2 py-1 rounded-full uppercase shadow-sm">
+                              ສັ່ງດ່ວນ
+                            </span>
+                          )}
+                          {item.status === "WARNING" && (
+                            <span className="ml-2 bg-orange-400 text-white text-[10px] px-2 py-1 rounded-full uppercase shadow-sm">
+                              ໃກ້ໝົດ
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan="5"
+                        className="p-12 text-center text-gray-400 flex flex-col items-center justify-center"
+                      >
+                        <Icons.Search
+                          size={48}
+                          className="mx-auto mb-3 text-gray-300"
+                        />
+                        ບໍ່ພົບຂໍ້ມູນທີ່ທ່ານຄົ້ນຫາ "
+                        <strong>{searchQuery}</strong>"
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
+
+      // ==========================================
+      // Component: CEO Insights Dashboard (ພຶດຕິກຳລູກຄ້າ ແລະ ສິນຄ້າຂາຍດີ)
+      // ==========================================
+      const CeoInsightsDashboard = () => {
+        const [data, setData] = React.useState(null);
+        const [loading, setLoading] = React.useState(true);
+
+        React.useEffect(() => {
+          fetch("./api/api_ceo_insights.php")
+            .then((res) => res.json())
+            .then((result) => {
+              if (result.status === "success") {
+                setData(result);
+              }
+              setLoading(false);
+            })
+            .catch((err) => {
+              console.error(err);
+              setLoading(false);
+            });
+        }, []);
+
+        if (loading) {
+          return (
+            <div className="flex flex-col items-center justify-center min-h-[400px] bg-white rounded-xl border border-emerald-100 p-6">
+              <div className="loader-spinner"></div>
+              <p className="mt-4 text-emerald-600 font-bold animate-pulse">
+                ກຳລັງວິເຄາະຂໍ້ມູນສຳລັບຜູ້ບໍລິຫານ...
+              </p>
+            </div>
+          );
+        }
+
+        if (!data) return null;
+
+        const PIE_COLORS = [
+          "#10b981",
+          "#3b82f6",
+          "#f59e0b",
+          "#ef4444",
+          "#8b5cf6",
+          "#06b6d4",
+          "#f97316",
+          "#64748b",
+        ];
+
+        return (
+          <div className="space-y-6 p-2 md:p-6 bg-gray-50/50">
+            <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2 mb-2">
+              <Icons.PieChart className="text-emerald-600" size={28} />
+              ພຶດຕິກຳລູກຄ້າ ແລະ ຜົນງານການຂາຍ (CEO Insights)
+            </h2>
+
+            {/* ແຖວທີ 1: ກຣາຟວົງມົນ (Pie Charts) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100">
+                <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                  <Icons.BadgeCheck size={20} className="text-blue-500" />
+                  ສັດສ່ວນລາຍຮັບແຍກຕາມແບຣນ
+                </h3>
+                <div className="h-72 w-full">
+                  <Recharts.ResponsiveContainer width="100%" height="100%">
+                    <Recharts.PieChart>
+                      <Recharts.Pie
+                        data={data.brand_share}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={90}
+                        innerRadius={50}
+                        label={({ name, percent }) =>
+                          `${name} ${(percent * 100).toFixed(0)}%`
+                        }
+                      >
+                        {data.brand_share.map((entry, index) => (
+                          <Recharts.Cell
+                            key={`cell-${index}`}
+                            fill={PIE_COLORS[index % PIE_COLORS.length]}
+                          />
+                        ))}
+                      </Recharts.Pie>
+                      <Recharts.Tooltip
+                        formatter={(value) =>
+                          new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(value)
+                        }
+                      />
+                    </Recharts.PieChart>
+                  </Recharts.ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100">
+                <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                  <Icons.Box size={20} className="text-orange-500" />
+                  ສັດສ່ວນລາຍຮັບແຍກຕາມປະເພດ
+                </h3>
+                <div className="h-72 w-full">
+                  <Recharts.ResponsiveContainer width="100%" height="100%">
+                    <Recharts.PieChart>
+                      <Recharts.Pie
+                        data={data.type_share}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={90}
+                        innerRadius={50}
+                        label={({ name, percent }) =>
+                          `${name} ${(percent * 100).toFixed(0)}%`
+                        }
+                      >
+                        {data.type_share.map((entry, index) => (
+                          <Recharts.Cell
+                            key={`cell-${index}`}
+                            fill={PIE_COLORS[(index + 3) % PIE_COLORS.length]}
+                          />
+                        ))}
+                      </Recharts.Pie>
+                      <Recharts.Tooltip
+                        formatter={(value) =>
+                          new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(value)
+                        }
+                      />
+                    </Recharts.PieChart>
+                  </Recharts.ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+
+            {/* 🌟 ແຖວທີ 2 ໃໝ່: ຜົນງານພະນັກງານ ແລະ ໂປຣໂມຊັ່ນ 🌟 */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Top Salesman Chart */}
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100">
+                <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                  <Icons.Users size={20} className="text-purple-500" />
+                  Top 5 ພະນັກງານຂາຍດີເດັ່ນ (ຕາມຍອດເງິນ)
+                </h3>
+                <div className="h-72 w-full">
+                  <Recharts.ResponsiveContainer width="100%" height="100%">
+                    <Recharts.BarChart
+                      data={data.top_salesman}
+                      layout="vertical"
+                      margin={{ top: 5, right: 30, left: 50, bottom: 5 }}
+                    >
+                      <Recharts.CartesianGrid
+                        strokeDasharray="3 3"
+                        horizontal={false}
+                        stroke="#f0fdf4"
+                      />
+                      <Recharts.XAxis
+                        type="number"
+                        tick={{ fill: "#6b7280", fontSize: 12 }}
+                        tickFormatter={(val) =>
+                          `$${val >= 1000 ? (val / 1000).toFixed(0) + "k" : val}`
+                        }
+                      />
+                      <Recharts.YAxis
+                        type="category"
+                        dataKey="name"
+                        tick={{
+                          fill: "#374151",
+                          fontSize: 11,
+                          fontWeight: 600,
+                        }}
+                        width={100}
+                      />
+                      <Recharts.Tooltip
+                        cursor={{ fill: "#f3e8ff" }}
+                        formatter={(value) =>
+                          new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(value)
+                        }
+                      />
+                      <Recharts.Bar
+                        dataKey="total_sales"
+                        fill="#a855f7"
+                        radius={[0, 4, 4, 0]}
+                        barSize={25}
+                        name="ຍອດຂາຍ ($)"
+                      >
+                        {data.top_salesman.map((entry, index) => (
+                          <Recharts.Cell
+                            key={`cell-${index}`}
+                            fill={index === 0 ? "#9333ea" : "#c084fc"}
+                          />
+                        ))}
+                      </Recharts.Bar>
+                    </Recharts.BarChart>
+                  </Recharts.ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Top Promotions Table */}
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100 flex flex-col">
+                <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                  <Icons.Megaphone size={20} className="text-pink-500" />
+                  Top 5 ໂປຣໂມຊັ່ນ ທີ່ສ້າງຍອດຂາຍສູງສຸດ
+                </h3>
+                <div className="flex-1 overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-pink-50 text-pink-800 border-b border-pink-100">
+                      <tr>
+                        <th className="p-3 font-bold">ລະຫັດໂປຣໂມຊັ່ນ</th>
+                        <th className="p-3 font-bold text-right">
+                          ຍອດຂາຍທີ່ໄດ້
+                        </th>
+                        <th className="p-3 font-bold text-right text-red-600">
+                          ສ່ວນຫຼຸດທີ່ເສຍໄປ
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {data.top_promotions.map((promo, idx) => (
+                        <tr
+                          key={idx}
+                          className="hover:bg-pink-50/30 transition-colors"
+                        >
+                          <td className="p-3 font-medium text-gray-700">
+                            {promo.name}
+                          </td>
+                          <td className="p-3 text-right font-bold text-emerald-600">
+                            {new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(promo.total_sales)}
+                          </td>
+                          <td className="p-3 text-right text-red-500 text-xs">
+                            -{" "}
+                            {new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(promo.total_discount)}
+                          </td>
+                        </tr>
+                      ))}
+                      {data.top_promotions.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan="3"
+                            className="p-4 text-center text-gray-400"
+                          >
+                            ບໍ່ພົບຂໍ້ມູນໂປຣໂມຊັ່ນ
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* ແຖວທີ 3: ກຣາຟແທ່ງ (Top Products) */}
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-emerald-100">
+              <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <Icons.ShoppingCart size={20} className="text-emerald-500" />
+                10 ອັນດັບສິນຄ້າຂາຍດີທີ່ສຸດ (ຈຳນວນຊິ້ນ)
+              </h3>
+              <div className="h-80 w-full">
+                <Recharts.ResponsiveContainer width="100%" height="100%">
+                  <Recharts.BarChart
+                    data={data.top_products}
+                    layout="vertical"
+                    margin={{ top: 5, right: 30, left: 60, bottom: 5 }}
+                  >
+                    <Recharts.CartesianGrid
+                      strokeDasharray="3 3"
+                      horizontal={false}
+                      stroke="#f0fdf4"
+                    />
+                    <Recharts.XAxis
+                      type="number"
+                      tick={{ fill: "#6b7280", fontSize: 12 }}
+                    />
+                    <Recharts.YAxis
+                      type="category"
+                      dataKey="item_code"
+                      tick={{ fill: "#374151", fontSize: 11, fontWeight: 500 }}
+                      width={120}
+                    />
+                    <Recharts.Tooltip
+                      cursor={{ fill: "#ecfdf5" }}
+                      formatter={(value, name) => [
+                        value,
+                        name === "total_qty" ? "ຈຳນວນ (ຊິ້ນ)" : name,
+                      ]}
+                    />
+                    <Recharts.Bar
+                      dataKey="total_qty"
+                      fill="#10b981"
+                      radius={[0, 4, 4, 0]}
+                      barSize={20}
+                      name="ຈຳນວນ (ຊິ້ນ)"
+                    >
+                      {data.top_products.map((entry, index) => (
+                        <Recharts.Cell
+                          key={`cell-${index}`}
+                          fill={index < 3 ? "#059669" : "#34d399"}
+                        />
+                      ))}
+                    </Recharts.Bar>
+                  </Recharts.BarChart>
+                </Recharts.ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const App = () => {
+        //const [activeMenu, setActiveMenu] = useState("dashboard");
+        // ✅ ຂອງໃໝ່ທີ່ແກ້ໄຂແລ້ວ:
+        const [activeMenu, setActiveMenu] = useState(() => {
+          const savedUser = localStorage.getItem("lth_erp_user");
+          if (savedUser) {
+            return "dashboard"; // ✅ ໃຫ້ທຸກຄົນເຂົ້າ Dashboard ກ່ອນ
+          }
+          return "dashboard";
+        });
+
+        React.useEffect(() => {
+          const handleMessage = (event) => {
+            if (event.data && event.data.type === "changePage") {
+              console.log("Changing page to:", event.data.id);
+              setActiveMenu(event.data.id);
+            }
+          };
+          window.addEventListener("message", handleMessage);
+          return () => window.removeEventListener("message", handleMessage);
+        }, []);
+
+        const [isMenuOpen, setIsMenuOpen] = useState(false);
+        const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+        const [menuPermissions, setMenuPermissions] = useState(null); // 🌟 DB-driven menu visibility
+        // ປ່ຽນຈາກຂອງເກົ່າ ໃຫ້ເປັນແບບນີ້:
+        const [currentUser, setCurrentUser] = useState(() => {
+          // ກວດເຊັກໃນເຄື່ອງວ່າເຄີຍມີການ Login ໄວ້ບໍ່
+          const savedUser = localStorage.getItem("lth_erp_user");
+          return savedUser ? JSON.parse(savedUser) : null;
+        });
+
+        const getTrackingLink = () => {
+          if (!currentUser) return "";
+
+          const dept = currentUser.department
+            ? currentUser.department.trim().toLowerCase()
+            : "";
+          const role = currentUser.roleId
+            ? currentUser.roleId.trim().toLowerCase()
+            : "";
+          const username = encodeURIComponent(currentUser.name);
+          const basePath = "./build/index.html";
+
+          // 🟢 ຖ້າເປັນ Warehouse ຫຼື ລະດັບບໍລິຫານ ໃຫ້ເຂົ້າໜ້າ Admin ຂອງລະບົບ Tracking
+          if (
+            dept === "warehouse & logistics department ce" ||
+            ["management", "mgr", "admin"].includes(role)
+          ) {
+            return `${basePath}?username=${username}#/admin`;
+          }
+          // 🟢 ສ່ວນຜູ້ທີ່ເຫຼືອ (ຖ້າຫຼົງກົດເຂົ້າມາໄດ້) ໃຫ້ໄປໜ້າຫຼັກຂອງ Tracking
+          else {
+            return `${basePath}?username=${username}#/`;
+          }
+        };
+
+        // 👇 🟢 ເພີ່ມຟັງຊັນໃໝ່ນີ້ ຕໍ່ທ້າຍ getTrackingLink 🟢 👇
+        const getReactAppUrl = (menuId) => {
+          if (!currentUser) return null;
+
+          // 🟢 ດຶງຄ່າ Name, Username ແລະ StaffCode ທີ່ Login ມາ
+          const name = encodeURIComponent(currentUser.name || "");
+          const username = encodeURIComponent(currentUser.username || "");
+          const staffCode = encodeURIComponent(currentUser.staffCode || "");
+
+          const basePath = "./build/index.html";
+          const query = `?name=${name}&username=${username}&staff_code=${staffCode}`; // ລວມເຂົ້າກັນ
+
+          // 🟢 ສົ່ງຄ່າໄປໃຫ້ທຸກໜ້າ ເພື່ອໃຫ້ດຶງປະຫວັດໄດ້ຖືກຕ້ອງ
+          if (menuId === "air_booking")
+            return `${basePath}${query}#/air-booking`;
+          if (menuId === "wh_booking") return `${basePath}${query}#/sale`;
+          if (menuId === "admin_air") return `${basePath}${query}#/admin-air`;
+          if (menuId === "sales_history")
+            return `${basePath}${query}#/sales-history`; // 👈 ໜ້າປະຫວັດການຈອງ
+
+          if (menuId === "tracking") return getTrackingLink();
+
+          return null;
+        };
+        // 👆 ------------------------------------------- 👆
+
+        // --- ແກ້ໄຂໃນ erp.html ແຖວທີ 526 ເປັນຕົ້ນໄປ ---
+        const menuStructure = [
+          // ══════════════════════════════════════════════
+          // 1. MAIN / OVERVIEW  —  Management & Admin only
+          // ══════════════════════════════════════════════
+          {
+            title: "Main",
+            items: [
+              {
+                id: "dashboard",
+                label: "Dashboard",
+                icon: Icons.LayoutDashboard,
+                dept: "management",
+                roles: ["management", "mgr", "admin"],
+              },
+              {
+                id: "branch_dashboard",
+                label: "Branch Dashboard",
+                icon: Icons.Store,
+                dept: "management",
+                roles: ["management", "mgr", "admin"],
+              },
+              {
+                id: "ceo_insights",
+                label: "CEO Insights (ພຶດຕິກຳ)",
+                icon: Icons.PieChart,
+                dept: "management",
+                roles: ["management", "mgr", "admin"],
+              },
+            ],
+          },
+          // ══════════════════════════════════════════════
+          // 2. SALES  —  Retail / Project / Channel
+          // ══════════════════════════════════════════════
+          {
+            title: "Sales",
+            items: [
+              {
+                id: "retail",
+                label: "Retail Sale",
+                icon: Icons.Store,
+                dept: "Retail Department",
+              },
+              {
+                id: "project",
+                label: "Project Sale (B2B)",
+                icon: Icons.Briefcase,
+                dept: "Project Sales Department",
+              },
+              {
+                id: "channel",
+                label: "Channel Sale",
+                icon: Icons.Truck,
+                dept: "Channel Sales Department",
+              },
+              {
+                id: "trade_in",
+                label: "Trade-in",
+                icon: Icons.ArrowRightLeft,
+                dept: "Retail Department",
+              },
+              {
+                id: "cross_sell",
+                label: "Cross-Sell Analysis",
+                icon: Icons.Share2,
+                dept: "management",
+                roles: ["management", "mgr", "admin"],
+              },
+            ],
+          },
+          // ══════════════════════════════════════════════
+          // 3. MARKETING & PROMOTION  —  Marketing / Product
+          // ══════════════════════════════════════════════
+          {
+            title: "Marketing & Promotion",
+            items: [
+              {
+                id: "marketing",
+                label: "Marketing",
+                icon: Icons.Megaphone,
+                dept: "Marketing Department",
+              },
+              {
+                id: "im_promotion",
+                label: "IM Promotion",
+                icon: Icons.Smartphone,
+                dept: "all",
+              },
+              {
+                id: "ce_promotion",
+                label: "CE Promotion",
+                icon: Icons.Monitor,
+                dept: "all",
+              },
+            ],
+          },
+          // ══════════════════════════════════════════════
+          // 4. SERVICE CENTER  —  Samsung / Apple / After-sales
+          // ══════════════════════════════════════════════
+          {
+            title: "Service Center",
+            items: [
+              {
+                id: "samsung",
+                label: "Samsung Service",
+                icon: Icons.Smartphone,
+                dept: "Samsung Customer Service Provider",
+              },
+              {
+                id: "apple",
+                label: "Apple Service",
+                icon: Icons.Smartphone,
+                dept: "iService Department",
+              },
+              {
+                id: "sales_history",
+                label: "Queue Booking History",
+                icon: Icons.History,
+                dept: "Retail Department",
+              },
+              {
+                id: "admin_air",
+                label: "Electrical Install. (Air)",
+                icon: Icons.Settings,
+                dept: "After Sales Service & Maintenance",
+              },
+            ],
+          },
+          // ══════════════════════════════════════════════
+          // 5. OPERATIONS  —  Product / Warehouse / Procurement
+          // ══════════════════════════════════════════════
+          {
+            title: "Operations",
+            items: [
+              {
+                id: "product",
+                label: "Product & Pricing",
+                icon: Icons.Box,
+                dept: "Product Department",
+              },
+              {
+                id: "customer_service",
+                label: "Customer Service",
+                icon: Icons.Smile,
+                dept: "Product Department",
+              },
+              {
+                id: "procurement",
+                label: "Procurement",
+                icon: Icons.ShoppingCart,
+                dept: "Procurement Department",
+              },
+              {
+                id: "warehouse",
+                label: "Warehouse",
+                icon: Icons.Package,
+                dept: "Warehouse & Logistics Department CE",
+              },
+              {
+                id: "stock_forecast",
+                label: "Stock Forecast",
+                icon: Icons.TrendingUp,
+                dept: "all",
+                roles: ["management", "mgr", "admin", "supervisor"],
+              },
+              {
+                id: "tracking",
+                label: "WH Tracking Real-time",
+                icon: Icons.MapPin,
+                dept: "special",
+                roles: ["management", "mgr", "supervisor", "admin"],
+              },
+            ],
+          },
+          // ══════════════════════════════════════════════
+          // 6. DIGITAL WORKPLACE  —  Self-service tools ທຸກຄົນ
+          // ══════════════════════════════════════════════
+          {
+            title: "Digital Workplace",
+            items: [
+              {
+                id: "approval",
+                label: "Digital Approval",
+                icon: Icons.FileCheck,
+                dept: "all",
+              },
+              {
+                id: "personal_kpi_page",
+                label: "Personal KPI",
+                icon: Icons.BarChart3,
+                dept: "all",
+              },
+              {
+                id: "air_booking",
+                label: "Installation Booking (ລົງຕິດຕັ່ງ)",
+                icon: Icons.Settings,
+                dept: "all",
+              },
+              {
+                id: "wh_booking",
+                label: "Warehouse Booking (ລົງສາງ)",
+                icon: Icons.Package,
+                dept: "all",
+              },
+              {
+                id: "ecatalog",
+                label: "E-Catalog",
+                icon: Icons.BookOpen,
+                dept: "all",
+              },
+              {
+                id: "handbook",
+                label: "Hand book",
+                icon: Icons.Book,
+                dept: "Retail Department",
+              },
+              {
+                id: "erp_manual",
+                label: "ERP Manual",
+                icon: Icons.FileText,
+                dept: "all",
+              },
+            ],
+          },
+          // ══════════════════════════════════════════════
+          // 7. BACK OFFICE  —  Admin / Dept. heads
+          // ══════════════════════════════════════════════
+          {
+            title: "Back Office",
+            items: [
+              {
+                id: "hr",
+                label: "HR",
+                icon: Icons.Users,
+                dept: "Human Resource & Administration Department",
+              },
+              {
+                id: "accounting",
+                label: "Accounting",
+                icon: Icons.Calculator,
+                dept: "Accounting & Finance Department",
+              },
+              {
+                id: "it",
+                label: "IT",
+                icon: Icons.Settings,
+                dept: "Information Technology",
+              },
+              {
+                id: "user_management",
+                label: "User Management",
+                icon: Icons.UserCog,
+                dept: "special",
+                roles: ["management", "admin"],
+              },
+            ],
+          },
+        ];
+        /*
+        const staffMenuStructure = [
+          { title: "Digital Workplace", items: menuStructure[1].items },
+        ];*/
+        // ລຶບ staffMenuStructure ອອກເລີຍ
+        // ແລະ ໃຫ້ທຸກຄົນໃຊ້ menuStructure ອັນດຽວກັນ
+        const currentMenuStructure = menuStructure;
+        // const currentMenuStructure =
+        // currentUser?.roleId === "staff" ? staffMenuStructure : menuStructure;
+
+        // --- ສ່ວນການ Mapping Role ຕອນ Login ---
+        const handleLogin = (
+          role,
+          userName = "User",
+          userDept = "all",
+          userId = "",
+          userPic = "",
+          userLoginName = "", // ✅ ຕ້ອງຕື່ມແຖວນີ້ເຂົ້າໄປ ເພື່ອຮັບຄ່າ Username
+          userPosition = "", // 👈 1. ເພີ່ມໂຕຮັບຄ່ານີ້ເຂົ້າໄປ
+          userStaffCode = "", // 👈 1. ຮັບຄ່າ staffCode ມາທາງນີ້ແທນ
+          userBusinessUnit = "", // 👈 2. ຮັບຄ່າ businessUnit ມາທາງນີ້ແທນ
+        ) => {
+          let roleObj = null;
+          const roleId = role.id.toLowerCase();
+
+          // 1. Map roles ຕາມປົກກະຕິ
+          if (roleId === "admin")
+            roleObj = {
+              id: "admin",
+              label: "Administrator",
+              icon: Icons.ShieldCheck,
+            };
+          else if (roleId === "management")
+            roleObj = {
+              id: "management",
+              label: "Management",
+              icon: Icons.ShieldCheck,
+            };
+          else if (roleId === "mgr")
+            roleObj = { id: "mgr", label: "Manager", icon: Icons.Briefcase };
+          else if (roleId === "supervisor")
+            roleObj = {
+              id: "supervisor",
+              label: "Supervisor",
+              icon: Icons.UserCog,
+            };
+          else if (roleId === "tech")
+            roleObj = { id: "tech", label: "Technician", icon: Icons.UserCog };
+          else
+            roleObj = { id: "staff", label: "Staff/Sales", icon: Icons.User };
+
+          // 2. ສ້າງ Object ຂໍ້ມູນ User ໄວ້ໃນຕົວແປ userData (ເພີ່ມແຖວນີ້)
+          const userData = {
+            id: userId,
+            username: userLoginName, // ✅ ເພີ່ມແຖວນີ້ເພື່ອເກັບ username
+            name: userName,
+            role: role.label,
+            roleId: roleObj.id,
+            department: userDept,
+            position: userPosition, // 👈 ຕື່ມແຖວນີ້ເຂົ້າໄປ (ຖ້າຍັງບໍ່ມີ)
+            staffCode: userStaffCode, // ✅ ປ່ຽນເປັນອັນນີ້
+            businessUnit: userBusinessUnit, // ✅ ປ່ຽນເປັນອັນນີ້
+            profilePic: userPic,
+          };
+
+          // 3. ບັນທຶກລົງໃນ State
+          setCurrentUser(userData);
+
+          // 4. ບັນທຶກລົງໃນ localStorage ເພື່ອໃຫ້ມັນຈື່ໄວ້ໃນ Browser
+          try {
+            localStorage.setItem("lth_erp_user", JSON.stringify(userData));
+          } catch (e) {
+            console.warn("Storage quota exceeded, saving without profilePic");
+            // ຖ້າຮູບໃຫຍ່ເກີນໄປຈົນ Memory ບຼາວເຊີເຕັມ, ໃຫ້ Save ຂໍ້ມູນແບບບໍ່ເອົາຮູບ
+            const safeData = { ...userData, profilePic: "" };
+            localStorage.setItem("lth_erp_user", JSON.stringify(safeData));
+          }
+
+          // 5. ປ່ຽນໜ້າເມນູ
+          setActiveMenu("dashboard"); // ✅ ໃຫ້ທຸກຄົນໄປ Dashboard ເປັນໜ້າຫຼັກ
+        };
+
+        // 🌟 Load menu permissions from DB after login ──────────
+        React.useEffect(() => {
+          if (!currentUser) {
+            setMenuPermissions(null);
+            return;
+          }
+          fetch("../api/api_menu_permissions.php?action=get")
+            .then((r) => r.json())
+            .then((d) => {
+              if (d.status === "success") setMenuPermissions(d.data || {});
+            })
+            .catch(() => setMenuPermissions({})); // fail silently → use default logic
+        }, [currentUser]);
+
+        const getActiveLabel = () => {
+          // 🌟 ຕື່ມ 2 ແຖວນີ້ເຂົ້າໄປ ເພື່ອໃຫ້ຫົວຂໍ້ສະແດງຖືກຕ້ອງ
+          if (activeMenu === "evaluation_page")
+            return "Personal KPI Evaluation";
+          if (activeMenu === "probation_page") return "Probation Evaluation";
+          if (activeMenu === "kpi_history_page") return "Personal KPI History";
+
+          // 🟢 ຕື່ມ 2 ແຖວນີ້ເຂົ້າໄປ:
+          if (activeMenu === "ecatalog_ce") return "Clearance Catalog CE";
+          if (activeMenu === "ecatalog_im") return "Clearance Catalog IM";
+
+          for (const group of currentMenuStructure) {
+            const found = group.items.find((item) => item.id === activeMenu);
+            if (found) return found.label;
+          }
+          return "Dashboard";
+        };
+
+        if (!currentUser) return <LoginScreen onLogin={handleLogin} />;
+
+        return (
+          <div className="flex h-screen bg-gray-50 font-sans text-gray-800">
+            {/* ພື້ນຫຼັງສີດຳຈາງໆ ເວລາເມນູເປີດ (ກົດເພື່ອກັບຄືນໄດ້) */}
+            {isMenuOpen && (
+              <div
+                className="fixed inset-0 bg-black/50 z-40 transition-opacity"
+                onClick={() => setIsMenuOpen(false)}
+              ></div>
+            )}
+
+            {/* ຕົວແຖບເມນູ */}
+            <aside
+              className={`fixed inset-y-0 left-0 z-50 w-64 bg-emerald-950 text-emerald-100 transform transition-transform duration-300 shadow-2xl ${isMenuOpen ? "translate-x-0" : "-translate-x-full"}`}
+            >
+              <div className="h-16 flex items-center px-6 border-b border-emerald-900 bg-emerald-950 shadow-md">
+                <div className="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center mr-3 shadow-lg">
+                  <span className="text-white font-bold text-lg">L</span>
+                </div>
+                <span className="text-white font-bold text-xl tracking-wide">
+                  LTH ERP
+                </span>
+              </div>
+
+              <div className="overflow-y-auto h-[calc(100vh-4rem)] py-4 scrollbar-thin scrollbar-thumb-emerald-800">
+                {currentMenuStructure.map((group, index) => {
+                  // --- Logic ການກອງເມນູແບບແຍກ Role ແລະ Department ---
+                  const allowedItems = group.items.filter((item) => {
+                    const safeRoleId = currentUser?.roleId
+                      ? currentUser.roleId.trim().toLowerCase()
+                      : "";
+                    const userDept = currentUser?.department
+                      ? currentUser.department.trim().toLowerCase()
+                      : "";
+
+                    // 🌟 DB Permission Override (ตรวจก่อน system logic) ──────
+                    if (menuPermissions !== null) {
+                      const itemPerms = menuPermissions[item.id];
+                      if (itemPerms && safeRoleId in itemPerms) {
+                        return itemPerms[safeRoleId] === 1;
+                      }
+                    }
+                    // ────────────────────────────────────────────────────────
+                    // 👇 1. ເພີ່ມຕົວປ່ຽນດຶງຄ່າຕຳແໜ່ງ (Position)
+                    const userPos = currentUser?.position
+                      ? currentUser.position.trim().toLowerCase()
+                      : "";
+
+                    // 1. ຖ້າເປັນ Management ຫຼື Admin ໃຫ້ເຫັນທຸກເມນູ (Full Access)
+                    if (safeRoleId === "management" || safeRoleId === "admin")
+                      return true;
+
+                    // 👇 2. 🌟 ເງື່ອນໄຂພິເສດ: ໃຫ້ Product Manager (ພະແນກ Product) ເຫັນເມນູ Retail Sale ໄດ້
+                    if (item.id === "retail") {
+                      if (
+                        userDept === "product department" &&
+                        safeRoleId === "mgr" &&
+                        userPos === "product manager"
+                      ) {
+                        return true;
+                      }
+                    }
+
+                    // 3. 🟢 ເງື່ອນໄຂພິເສດສຳລັບ WH Tracking (ໃຫ້ແຕ່ WH ແລະ ບໍລິຫານ)
+                    if (item.id === "tracking") {
+                      // ຖ້າເປັນບໍລິຫານ ໃຫ້ຜ່ານເລີຍ (ເພາະຂ້າງເທິງມີເຊັກ Full Access ແລ້ວ ແຕ່ກັນໜຽວໄວ້)
+                      if (["management", "mgr", "admin"].includes(safeRoleId))
+                        return true;
+
+                      // ຖ້າບໍ່ແມ່ນບໍລິຫານ ຕ້ອງເປັນພະແນກ WH ເທົ່ານັ້ນ ຈຶ່ງເຫັນ
+                      return userDept === "warehouse & logistics department ce";
+                    }
+
+                    // 4. ✅ ເງື່ອນໄຂພິເສດສຳລັບ E-Catalog (ບັງຄັບໃຫ້ກວດບ່ອນນີ້ກ່ອນ)
+                    if (item.id === "ecatalog") {
+                      return true;
+                    }
+
+                    // 5. ກວດສອບສິດ Role ທີ່ກຳນົດໄວ້ໃນ Menu Item
+                    if (item.roles && item.roles.includes(safeRoleId)) {
+                      return true;
+                    }
+
+                    // 6. ຖ້າເມນູກຳນົດ dept ເປັນ "all"
+                    if (item.dept === "all") return true;
+
+                    // 7. ການແຍກຜະແນກແບບປົກກະຕິ
+                    const itemDept = item.dept
+                      ? item.dept.trim().toLowerCase()
+                      : "";
+                    return itemDept === userDept;
+                  });
+                  // ຖ້າໃນໝວດນີ້ (Group) ບໍ່ມີ Item ໃດທີ່ User ມີສິດເຫັນເລີຍ ໃຫ້ເຊື່ອງໝວດນັ້ນໄປເລີຍ
+                  if (allowedItems.length === 0) return null;
+
+                  return (
+                    <div key={index} className="mb-6">
+                      <h4 className="px-6 mb-2 text-xs font-bold text-emerald-600/80 uppercase tracking-wider">
+                        {group.title}
+                      </h4>
+                      <ul>
+                        {allowedItems.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              onClick={() => {
+                                setActiveMenu(item.id);
+                                setIsMenuOpen(false);
+                              }}
+                              className={`w-full flex items-center px-6 py-2.5 text-sm transition-all duration-200 ${
+                                // 🌟 ເຮັດໃຫ້ແຖບ Personal KPI ຍັງເປັນສີຂຽວຢູ່ ເວລາເຮົາເຂົ້າໄປໜ້າປະເມີນແລ້ວ
+                                activeMenu === item.id ||
+                                (item.id === "personal_kpi_page" &&
+                                  (activeMenu === "evaluation_page" ||
+                                    activeMenu === "probation_page" ||
+                                    activeMenu === "probation_history" ||
+                                    activeMenu === "kpi_history_page" ||
+                                    activeMenu === "dept_kpi_setup_page"))
+                                  ? "bg-emerald-800/80 text-white border-r-4 border-emerald-400"
+                                  : "hover:bg-emerald-900/50 hover:text-white text-emerald-200/80"
+                              }`}
+                            >
+                              <item.icon
+                                size={18}
+                                className={`mr-3 ${
+                                  activeMenu === item.id
+                                    ? "text-emerald-300"
+                                    : "text-emerald-500"
+                                }`}
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </aside>
+
+            <div className="flex-1 flex flex-col h-screen overflow-hidden">
+              <header className="h-16 bg-white border-b border-emerald-100/50 flex items-center justify-between px-6 shadow-sm z-10">
+                <div className="flex items-center">
+                  <button
+                    className="mr-4 text-emerald-600 hover:bg-emerald-50 p-2 rounded-lg transition-colors flex items-center justify-center"
+                    onClick={() => setIsMenuOpen(!isMenuOpen)}
+                  >
+                    <Icons.Menu size={24} />
+                  </button>
+                  <h1 className="text-xl font-bold text-gray-800 hidden sm:block">
+                    {getActiveLabel()}
+                  </h1>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="relative hidden md:block">
+                    <input
+                      type="text"
+                      placeholder="ค้นหา..."
+                      className="pl-10 pr-4 py-2 border border-emerald-100 rounded-full text-sm focus:outline-none focus:border-emerald-500 w-64 bg-emerald-50/30"
+                    />
+                    <Icons.Search
+                      size={16}
+                      className="absolute left-3 top-2.5 text-emerald-400"
+                    />
+                  </div>
+                  <button className="relative p-2 text-gray-500 hover:bg-emerald-50 rounded-full">
+                    <Icons.Bell size={20} />
+                    <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+                  </button>
+                  <div className="flex items-center gap-3 pl-4 border-l border-emerald-100">
+                    <div className="text-right hidden md:block">
+                      <p className="text-sm font-semibold text-gray-700">
+                        {currentUser.name}
+                      </p>
+                      <div className="flex items-center justify-end gap-1">
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            currentUser.roleId === "management"
+                              ? "bg-red-500"
+                              : currentUser.roleId === "mgr"
+                                ? "bg-blue-500"
+                                : currentUser.roleId === "supervisor"
+                                  ? "bg-amber-500"
+                                  : "bg-gray-500"
+                          }`}
+                        ></span>
+                        <p className="text-xs text-emerald-600 font-medium">
+                          {currentUser.role}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => setIsProfileModalOpen(true)}
+                      className="w-9 h-9 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-700 border border-emerald-200 hover:bg-emerald-200 overflow-hidden cursor-pointer"
+                    >
+                      {currentUser.profilePic ? (
+                        <img
+                          src={currentUser.profilePic}
+                          alt="User"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Icons.UserCircle size={24} />
+                      )}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        // --- ເພີ່ມແຖວນີ້ເພື່ອລຶບຂໍ້ມູນອອກຈາກເຄື່ອງ ---
+                        localStorage.removeItem("lth_erp_user");
+                        // --------------------------------------
+                        setCurrentUser(null);
+                      }}
+                      className="ml-1 p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors"
+                      title="ออกจากระบบ"
+                    >
+                      <Icons.LogOut size={20} />
+                    </button>
+                  </div>
+                </div>
+              </header>
+
+              <main className="flex-1 overflow-y-auto bg-gray-50/50 p-2">
+                {activeMenu === "dashboard" ? (
+                  <DashboardHome userRole={currentUser.roleId} />
+                ) : activeMenu === "branch_dashboard" ? (
+                  <BranchDashboard />
+                ) : activeMenu === "ceo_insights" ? ( // 🌟 ເພີ່ມໜ້າ CEO Insights ເຂົ້າບ່ອນນີ້
+                  <CeoInsightsDashboard />
+                ) : activeMenu === "stock_forecast" ? (
+                  <StockForecastDashboard />
+                ) : activeMenu === "cross_sell" ? (
+                  <div className="p-6 text-center text-gray-500 font-bold">
+                    ໜ້າ Cross Sell ກຳລັງພັດທະນາ...
+                  </div>
+                ) : (
+                  // 👆 ---------------------- 👆
+                  <FrameView
+                    id={activeMenu}
+                    title={getActiveLabel()}
+                    setActiveMenu={setActiveMenu}
+                    setIsMenuOpen={setIsMenuOpen}
+                    customSrc={getReactAppUrl(
+                      activeMenu,
+                    )} /* 🟢 ປ່ຽນບ່ອນນີ້ 🟢 */
+                  />
+                )}
+              </main>
+
+              <ChatBot />
+              {isProfileModalOpen && (
+                <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
+                  <div className="bg-white rounded-xl shadow-xl w-full max-w-sm overflow-hidden">
+                    <div className="bg-emerald-600 p-4 flex justify-between items-center text-white">
+                      <h3 className="font-bold flex items-center gap-2">
+                        <Icons.UserCog size={18} /> ແກ້ໄຂຂໍ້ມູນຜູ້ໃຊ້
+                      </h3>
+                      <button onClick={() => setIsProfileModalOpen(false)}>
+                        <Icons.X size={20} />
+                      </button>
+                    </div>
+
+                    <div className="p-5 space-y-4">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="w-20 h-20 rounded-full border-2 border-emerald-200 overflow-hidden bg-gray-100 flex items-center justify-center">
+                          {currentUser.profilePic ? (
+                            <img
+                              src={currentUser.profilePic}
+                              alt="Profile"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Icons.User size={32} className="text-gray-400" />
+                          )}
+                        </div>
+                        <label className="cursor-pointer text-xs bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full border border-emerald-200 hover:bg-emerald-100">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files[0];
+                              if (file) {
+                                const reader = new FileReader();
+                                reader.onloadend = () => {
+                                  const updatedUser = {
+                                    ...currentUser,
+                                    profilePic: reader.result,
+                                  };
+                                  setCurrentUser(updatedUser);
+                                  localStorage.setItem(
+                                    "lth_erp_user",
+                                    JSON.stringify(updatedUser),
+                                  );
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
+                          />
+                          ອັບໂຫຼດຮູບໃໝ່
+                        </label>
+                      </div>
+
+                      {/* ✅ ເພີ່ມຊ່ອງປ້ອນ Username */}
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
+                          ຊື່ເຂົ້າສູ່ລະບົບ (Username)
+                        </label>
+                        <input
+                          type="text"
+                          id="editUsername"
+                          defaultValue={currentUser.username}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none focus:border-emerald-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
+                          ຊື່ສະແດງຜົນ (Name)
+                        </label>
+                        <input
+                          type="text"
+                          id="editName"
+                          defaultValue={currentUser.name}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
+                          ລະຫັດຜ່ານໃໝ່ (ປ່ອຍວ່າງຖ້າບໍ່ປ່ຽນ)
+                        </label>
+                        <input
+                          type="password"
+                          id="editPassword"
+                          placeholder="******"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none focus:border-emerald-500"
+                        />
+                      </div>
+
+                      <button
+                        onClick={async () => {
+                          const newUsername =
+                            document.getElementById("editUsername").value;
+                          const newName =
+                            document.getElementById("editName").value;
+                          const newPassword =
+                            document.getElementById("editPassword").value;
+
+                          const updatedUser = {
+                            ...currentUser,
+                            username: newUsername || currentUser.username,
+                            name: newName || currentUser.name,
+                          };
+
+                          try {
+                            const response = await fetch(
+                              "./api/update_profile.php",
+                              {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  id: currentUser.id,
+                                  username: updatedUser.username, // ✅ ສົ່ງ username ໄປຫາ API
+                                  name: updatedUser.name,
+                                  password: newPassword,
+                                  profilePic: currentUser.profilePic || "",
+                                }),
+                              },
+                            );
+
+                            const data = await response.json();
+                            if (data.status === "success") {
+                              setCurrentUser(updatedUser);
+                              localStorage.setItem(
+                                "lth_erp_user",
+                                JSON.stringify(updatedUser),
+                              );
+                              alert("ບັນທຶກຂໍ້ມູນລົງຖານຂໍ້ມູນສຳເລັດແລ້ວ!");
+                              setIsProfileModalOpen(false);
+                            } else {
+                              alert("ເກີດຂໍ້ຜິດພາດ: " + data.message);
+                            }
+                          } catch (err) {
+                            alert("ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບ API ໄດ້");
+                          }
+                        }}
+                        className="w-full bg-emerald-600 text-white py-2 rounded-lg font-bold hover:bg-emerald-700"
+                      >
+                        ບັນທຶກການປ່ຽນແປງ
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>

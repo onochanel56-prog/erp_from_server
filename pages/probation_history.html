@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="lo">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Probation History - LTH ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['"Noto Sans Lao"', "sans-serif"] },
+            colors: {
+              emerald: {
+                50: "#ecfdf5",
+                100: "#d1fae5",
+                500: "#10b981",
+                600: "#059669",
+                700: "#047857",
+                900: "#064e3b",
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: "Noto Sans Lao", sans-serif;
+        background-color: #f9fafb;
+      }
+
+      .textarea-field {
+        width: 100%;
+        padding: 6px;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        outline: none;
+        min-height: 50px;
+        font-size: 11px;
+        resize: vertical;
+        transition: all 0.2s;
+        background-color: #f9fafb;
+        color: #374151;
+        font-weight: 500;
+      }
+      .tracking-box {
+        background: #f9fafb;
+        padding: 6px;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+      }
+      table th {
+        background-color: #059669;
+        color: white;
+        padding: 8px;
+        font-weight: 600;
+        border: 1px solid #047857;
+        font-size: 11px;
+        text-align: center;
+      }
+      table td {
+        border: 1px solid #e5e7eb;
+        padding: 6px;
+        vertical-align: top;
+        background: white;
+        font-size: 12px;
+      }
+
+      .loader-spinner {
+        border: 4px solid #f3f3f3; border-top: 4px solid #10b981;
+        border-radius: 50%; width: 30px; height: 30px;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin { 0% { transform:rotate(0deg) } 100% { transform:rotate(360deg) } }
+      @keyframes slideUp { from { opacity:0; transform:translateY(14px) } to { opacity:1; transform:translateY(0) } }
+      @keyframes fadeIn  { from { opacity:0 } to { opacity:1 } }
+    </style>
+  </head>
+  <body class="text-gray-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      // =========================================================================
+      // 🌟 Components ສຳລັບການສະແດງຜົນໃນ Modal (Read-Only)
+      // =========================================================================
+      const ScoreBox = ({ value, type }) => {
+        let classes =
+          "w-full py-1.5 px-0.5 rounded-md text-center font-bold text-[11px] border ";
+        if (type === "expect")
+          classes += "bg-gray-100 border-gray-200 text-gray-700";
+        else if (type === "max")
+          classes += "bg-yellow-50 border-yellow-200 text-gray-800";
+        else if (type === "lvl")
+          classes += "bg-amber-50 border-amber-200 text-amber-700";
+        else if (type === "act")
+          classes += "bg-emerald-50 border-emerald-200 text-emerald-700";
+        else if (type === "actFinal")
+          classes +=
+            "bg-emerald-100 border-emerald-400 text-emerald-800 text-[13px]";
+
+        return (
+          <div className={classes}>
+            {value !== "" && value !== null ? value : "-"}
+          </div>
+        );
+      };
+
+      const TrackingCellReadOnly = ({ item, period }) => (
+        <div className="tracking-box opacity-90 cursor-not-allowed">
+          <div className="flex gap-1 justify-center mb-1.5 font-bold text-[9px]">
+            <label className="flex items-center gap-0.5 text-gray-500 cursor-not-allowed">
+              <input
+                type="radio"
+                checked={item[period].status === "On track"}
+                readOnly
+                className="w-2.5 h-2.5"
+              />{" "}
+              On track
+            </label>
+            <label className="flex items-center gap-0.5 text-gray-500 cursor-not-allowed">
+              <input
+                type="radio"
+                checked={item[period].status === "Off track"}
+                readOnly
+                className="w-2.5 h-2.5"
+              />{" "}
+              Off track
+            </label>
+          </div>
+          <textarea
+            className="textarea-field min-h-[40px] text-[10px]"
+            value={item[period].comment}
+            readOnly
+          />
+        </div>
+      );
+
+      const Part1TableReadOnly = ({ title, data, criteriaTitle }) => (
+        <div className="mb-8 overflow-hidden rounded-xl shadow-sm border border-emerald-100">
+          <div className="bg-emerald-600 text-white p-3">
+            <h3 className="font-bold text-lg text-left">{title}</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  <th width="14%" className="text-left">
+                    ຫົວຂໍ້ປະເມີນ (Free Text)
+                  </th>
+                  <th width="15%">ເກນການໃຫ້ຄະແນນ</th>
+                  <th width="4%">
+                    Exp
+                    <br />
+                    Lvl
+                  </th>
+                  <th width="4%">Max</th>
+                  <th width="11%">30 Days Track</th>
+                  <th width="4%">
+                    Lvl
+                    <br />
+                    30
+                  </th>
+                  <th width="4%">
+                    Act
+                    <br />
+                    30
+                  </th>
+                  <th width="11%">60 Days Track</th>
+                  <th width="4%">
+                    Lvl
+                    <br />
+                    60
+                  </th>
+                  <th width="4%">
+                    Act
+                    <br />
+                    60
+                  </th>
+                  <th width="11%">90 Days Track</th>
+                  <th width="4%">
+                    Lvl
+                    <br />
+                    90
+                  </th>
+                  <th width="4%">
+                    Act
+                    <br />
+                    90
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data && data.length > 0 ? (
+                  data.map((item) => (
+                    <tr key={item.id} className="hover:bg-emerald-50/30">
+                      <td>
+                        <textarea
+                          className="textarea-field"
+                          value={item.title}
+                          readOnly
+                        />
+                      </td>
+                      <td className="p-2">
+                        <div className="bg-emerald-50/60 p-2 rounded-lg border border-emerald-100 text-[9px] text-gray-700 leading-tight">
+                          <div className="font-bold text-emerald-900 mb-1">
+                            {criteriaTitle}
+                          </div>
+                          <div className="mt-1 border-t border-emerald-200/60 pt-1 text-gray-600">
+                            <div className="text-emerald-700 font-bold mb-0.5">
+                              Req 1-4:
+                            </div>
+                            Exceed ={" "}
+                            <span className="font-bold text-emerald-600">
+                              100%
+                            </span>
+                            , Meet ={" "}
+                            <span className="font-bold text-blue-600">90%</span>
+                            <br />
+                            Below 1 ={" "}
+                            <span className="font-bold text-orange-500">
+                              70%
+                            </span>
+                            , Below 2 ={" "}
+                            <span className="font-bold text-red-600">0%</span>
+                            <div className="text-emerald-700 font-bold mt-1 mb-0.5">
+                              Req 5:
+                            </div>
+                            Meet ={" "}
+                            <span className="font-bold text-emerald-600">
+                              100%
+                            </span>
+                            , Below 1 ={" "}
+                            <span className="font-bold text-orange-500">
+                              70%
+                            </span>
+                            <br />
+                            Below 2 ={" "}
+                            <span className="font-bold text-red-600">0%</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <ScoreBox value={item.expect} type="expect" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.maxScore} type="max" />
+                      </td>
+
+                      <td>
+                        <TrackingCellReadOnly item={item} period="t30" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.t30.score} type="lvl" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.t30.actualScore} type="act" />
+                      </td>
+
+                      <td>
+                        <TrackingCellReadOnly item={item} period="t60" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.t60.score} type="lvl" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.t60.actualScore} type="act" />
+                      </td>
+
+                      <td>
+                        <TrackingCellReadOnly item={item} period="t90" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.t90.score} type="lvl" />
+                      </td>
+                      <td>
+                        <ScoreBox
+                          value={item.t90.actualScore}
+                          type="actFinal"
+                        />
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="13" className="text-center p-4 text-gray-500">
+                      ບໍ່ມີຂໍ້ມູນ
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+
+      const Part2TableReadOnly = ({ title, data, titleHeader }) => (
+        <div className="mb-8 overflow-hidden rounded-xl shadow-sm border border-emerald-100">
+          <div className="bg-emerald-600 text-white p-3">
+            <h3 className="font-bold text-lg text-left">{title}</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  <th width="15%" className="text-left">
+                    {titleHeader}
+                  </th>
+                  <th width="14%">ผลงานที่คาดหวัง</th>
+                  <th width="5%">Max</th>
+                  <th width="11%">30 Days Track</th>
+                  <th width="5%">Act.Sc 30</th>
+                  <th width="11%">60 Days Track</th>
+                  <th width="5%">Act.Sc 60</th>
+                  <th width="11%">90 Days Track</th>
+                  <th width="5%">Act.Sc 90</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data && data.length > 0 ? (
+                  data.map((item) => (
+                    <tr key={item.id} className="hover:bg-emerald-50/30">
+                      <td>
+                        <textarea
+                          className="textarea-field font-bold text-emerald-900"
+                          value={item.title}
+                          readOnly
+                        />
+                      </td>
+                      <td>
+                        <textarea
+                          className="textarea-field text-[10px]"
+                          value={item.expectedResult}
+                          readOnly
+                        />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.maxScore} type="max" />
+                      </td>
+
+                      <td>
+                        <TrackingCellReadOnly item={item} period="t30" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.t30.actualScore} type="act" />
+                      </td>
+
+                      <td>
+                        <TrackingCellReadOnly item={item} period="t60" />
+                      </td>
+                      <td>
+                        <ScoreBox value={item.t60.actualScore} type="act" />
+                      </td>
+
+                      <td>
+                        <TrackingCellReadOnly item={item} period="t90" />
+                      </td>
+                      <td>
+                        <ScoreBox
+                          value={item.t90.actualScore}
+                          type="actFinal"
+                        />
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="9" className="text-center p-4 text-gray-500">
+                      ບໍ່ມີຂໍ້ມູນ
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+
+      // =========================================================================
+      // 🌟 Toast Notification (แทน alert)
+      // =========================================================================
+      const Toast = ({ toast }) => {
+        if (!toast.show) return null;
+        const c = { success:'bg-emerald-700', error:'bg-red-700', info:'bg-blue-700' };
+        const i = { success:'✅', error:'❌', info:'ℹ️' };
+        return (
+          <div style={{animation:'slideUp .3s ease'}}
+            className={`fixed bottom-6 right-6 z-[200] px-5 py-3.5 rounded-2xl shadow-2xl font-bold text-sm flex items-center gap-2.5 text-white ${c[toast.type]||c.info}`}>
+            {i[toast.type]} {toast.message}
+          </div>
+        );
+      };
+
+      // =========================================================================
+      // 🌟 Custom Confirm Dialog (แทน window.confirm)
+      // =========================================================================
+      const ConfirmDialog = ({ dialog, onConfirm, onCancel }) => {
+        if (!dialog?.isOpen) return null;
+        const colors = { danger:'bg-red-600 hover:bg-red-700', success:'bg-emerald-600 hover:bg-emerald-700', info:'bg-blue-600 hover:bg-blue-700' };
+        const icons  = { danger:'⚠️', success:'✅', info:'ℹ️' };
+        return (
+          <div style={{animation:'fadeIn .2s ease'}} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4 ${dialog.type==='danger'?'bg-red-100':dialog.type==='success'?'bg-emerald-100':'bg-blue-100'}`}>
+                <span className="text-2xl">{icons[dialog.type]||'ℹ️'}</span>
+              </div>
+              <h3 className="text-lg font-black text-gray-800 text-center mb-2">{dialog.title}</h3>
+              {dialog.body && <p className="text-sm text-gray-500 text-center mb-1">{dialog.body}</p>}
+              {dialog.sub  && <p className="text-xs text-gray-400 text-center mb-4">{dialog.sub}</p>}
+              <div className={`flex gap-3 ${!dialog.sub&&!dialog.body?'mt-4':''} mt-4`}>
+                <button onClick={onCancel} className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition">ຍົກເລີກ</button>
+                <button onClick={onConfirm} className={`flex-1 py-2.5 text-white font-bold rounded-xl transition shadow-md ${colors[dialog.type]||colors.info}`}>{dialog.confirmLabel||'ຢືນຢັນ'}</button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // =========================================================================
+      // 🌟 Pending Action Card
+      // =========================================================================
+      const PendingCard = ({ item, currentUser, getStatusBadge, getTableGrade, shouldShowScore, onViewDetail, onEmpAck, onEmpReject, onCeoApprove, onCeoReject, onGrade }) => {
+        const myStaff = String(currentUser?.staffCode||'').trim();
+        const isMyDoc = myStaff === String(item.emp_id||'').trim();
+        const isCeo   = currentUser?.role==='management'||currentUser?.roleId==='management';
+        const isMgr   = isCeo||currentUser?.role==='manager'||currentUser?.roleId==='mgr';
+
+        const gradeColor = s => s>=90?'text-emerald-600':s>=83.35?'text-blue-600':s>=76.65?'text-yellow-600':s>=70?'text-orange-500':'text-red-500';
+
+        const isNeedCeo = isCeo && item.status === 'pending_ceo';
+        const isNeedEmp = isMyDoc && (item.status.startsWith('pending_emp'));
+        // Only the designated evaluator sees pending_mgr_* as actionable
+        // ✅ BUG FIX: ຮອງຮັບ evaluator_id='CEO' → management role ຖືກຖືວ່າເປັນ designated evaluator
+        const isDesignatedEval = String(item.evaluator_id||'').split(',').map(s=>s.trim()).includes(myStaff)
+                              || (isCeo && String(item.evaluator_id||'').split(',').map(s=>s.trim()).includes('CEO'));
+        const isNeedMgr = !isMyDoc && item.status !== 'draft' && isDesignatedEval && (
+          item.status.startsWith('pending_mgr_') ||
+          item.status === 'pending_emp_plan' ||
+          item.status.startsWith('reject_')
+        );
+        const border = isNeedCeo?'border-l-yellow-400':isNeedEmp?'border-l-blue-400':'border-l-emerald-400';
+
+        return (
+          <div className={`bg-white rounded-2xl border border-gray-100 border-l-4 ${border} shadow-sm hover:shadow-md transition-all p-4 flex flex-col gap-3`}>
+            {/* Row 1: Info + Status */}
+            <div className="flex justify-between items-start gap-2">
+              <div className="flex-1 min-w-0">
+                <p className="font-black text-gray-800 truncate text-sm">{item.emp_name}</p>
+                <p className="text-xs text-gray-400">[{item.emp_id}] · {item.evaluator_name}</p>
+              </div>
+              <div className="shrink-0">{getStatusBadge(item.status)}</div>
+            </div>
+            {/* Row 2: Scores */}
+            <div className="flex gap-2 bg-gray-50 rounded-xl px-3 py-2 text-xs">
+              {[{l:'30 ວັນ',s:item.calc_score_30,p:30},{l:'60 ວັນ',s:item.calc_score_60,p:60},{l:'90 ວັນ',s:item.calc_score_90,p:90}].map(({l,s,p})=>(
+                <div key={p} className="flex-1 text-center">
+                  <p className="text-gray-400 mb-0.5">{l}</p>
+                  {shouldShowScore(item.status,p,s) ? <p className={`font-black text-base ${gradeColor(parseFloat(s||0))}`}>{parseFloat(s||0).toFixed(1)}%</p> : <p className="text-gray-300 font-bold">–</p>}
+                </div>
+              ))}
+            </div>
+            {/* Row 3: Action Buttons */}
+            <div className="flex flex-wrap gap-2">
+              {/* CEO */}
+              {isNeedCeo && <>
+                <button onClick={()=>onCeoApprove(item)} className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-3 rounded-xl font-bold text-sm transition shadow-sm flex items-center justify-center gap-1.5">✅ ອະນຸມັດ</button>
+                <button onClick={()=>onCeoReject(item)}  className="flex-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2 px-3 rounded-xl font-bold text-sm transition flex items-center justify-center gap-1.5">❌ ປະຕິເສດ</button>
+              </>}
+              {/* Employee */}
+              {isNeedEmp && <>
+                <button onClick={()=>onEmpAck(item)}    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-3 rounded-xl font-bold text-sm transition shadow-sm flex items-center justify-center gap-1.5">👁️ ຮັບຊາບ</button>
+                {item.status.startsWith('pending_emp') &&
+                  <button onClick={()=>onEmpReject(item)} className="flex-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2 px-3 rounded-xl font-bold text-sm transition flex items-center justify-center gap-1.5">↩️ ປະຕິເສດ</button>}
+              </>}
+              {/* Manager */}
+              {isNeedMgr &&
+                <button onClick={()=>onGrade(item)} className="flex-1 bg-purple-600 hover:bg-purple-700 text-white py-2 px-3 rounded-xl font-bold text-sm transition shadow-sm flex items-center justify-center gap-1.5">
+                  ✏️ {item.status==='pending_emp_plan'?'ກວດສອບ & ຮັບຊາບ':'ໃຫ້ຄະແນນ'}
+                </button>}
+              {/* View Detail (always) */}
+              <button onClick={()=>onViewDetail(item)} className="bg-gray-100 hover:bg-gray-200 text-gray-600 py-2 px-3 rounded-xl font-bold text-sm transition border border-gray-200 flex items-center justify-center gap-1 shrink-0">🔍</button>
+            </div>
+          </div>
+        );
+      };
+
+      // =========================================================================
+      // 🌟 MAIN APP
+      // =========================================================================
+      const App = () => {
+        const [evaluations, setEvaluations]   = useState([]);
+        const [loading,     setLoading]        = useState(true);
+        const [currentUser, setCurrentUser]    = useState(null);
+        const [activeTab,   setActiveTab]      = useState('pending');   // 'pending' | 'all'
+
+        const [selectedEval,    setSelectedEval]    = useState(null);
+        const [loadingDetails,  setLoadingDetails]  = useState(false);
+        const [evalItems, setEvalItems] = useState({ 1.1:[], 1.2:[], 1.3:[], 2:[] });
+        const [isActioning, setIsActioning] = useState(false);
+
+        // Custom confirm dialog
+        const [confirmDialog,  setConfirmDialog]  = useState({ isOpen:false });
+        const [pendingAction,  setPendingAction]  = useState(null);
+        // Toast
+        const [toast, setToast] = useState({ show:false, message:'', type:'success' });
+        const showToast = (message, type='success') => {
+          setToast({ show:true, message, type });
+          setTimeout(()=>setToast({ show:false, message:'', type:'success' }), 3500);
+        };
+
+        const openConfirm = (opts, action) => {
+          setConfirmDialog({ isOpen:true, ...opts });
+          setPendingAction(()=>action);
+        };
+
+        const [rejectModal, setRejectModal] = useState({
+          isOpen: false, evalId: null,
+          targetPeriods: ['reject_ceo_90'], comment: '',
+        });
+
+        // 🌟 Helper Functions for Global Use 🌟
+        const calculateActual = (partKey, expStr, maxStr, actStr) => {
+          const expNum = parseFloat(expStr) || 0;
+          const maxNum = parseFloat(maxStr) || 0;
+          const actNum = parseFloat(actStr);
+
+          if (isNaN(actNum) || actNum < 0) return 0;
+
+          if (partKey === "p1") {
+            let percentage = 0;
+            if (expNum === 5) {
+              if (actNum >= 5) percentage = 100;
+              else if (actNum === 4) percentage = 70;
+              else percentage = 0;
+            } else if (expNum > 0 && expNum < 5) {
+              const diff = expNum - actNum;
+              if (diff < 0) percentage = 100;
+              else if (diff === 0) percentage = 90;
+              else if (diff === 1) percentage = 70;
+              else percentage = 0;
+            }
+            return parseFloat(((percentage / 100) * maxNum).toFixed(1));
+          } else {
+            return actNum > maxNum ? maxNum : actNum;
+          }
+        };
+
+        const getSumPeriodMax = (arr) => {
+          if (!arr) return 0;
+          return arr.reduce(
+            (sum, item) => sum + (parseFloat(item.maxScore) || 0),
+            0,
+          );
+        };
+
+        const getSumPeriodAct = (arr, period) => {
+          if (!arr) return 0;
+          return arr.reduce(
+            (sum, item) => sum + (parseFloat(item[period]?.actualScore) || 0),
+            0,
+          );
+        };
+
+        // Custom hook to fetch detailed data for table calculation
+        useEffect(() => {
+          const fetchDetailsForTable = async (dataList) => {
+            const updatedList = await Promise.all(
+              dataList.map(async (item) => {
+                try {
+                  const response = await fetch(
+                    `../api/api_get_eval_items.php?eval_id=${item.id}`,
+                  );
+                  const result = await response.json();
+
+                  if (result.status === "success") {
+                    const mapDbToState = (dbArr, partKey) => {
+                      if (!dbArr || dbArr.length === 0) return [];
+                      return dbArr.map((db) => {
+                        const expect = db.expect_level || 0;
+                        const maxScore = parseFloat(db.max_score) || 0;
+                        const t30Score =
+                          db.track_30_score !== null && db.track_30_score !== ""
+                            ? db.track_30_score
+                            : "";
+                        const t60Score =
+                          db.track_60_score !== null && db.track_60_score !== ""
+                            ? db.track_60_score
+                            : "";
+                        const t90Score =
+                          db.track_90_score !== null && db.track_90_score !== ""
+                            ? db.track_90_score
+                            : db.actual_level || "";
+
+                        return {
+                          maxScore: maxScore,
+                          t30: {
+                            actualScore: calculateActual(
+                              partKey,
+                              expect,
+                              maxScore,
+                              t30Score,
+                            ),
+                          },
+                          t60: {
+                            actualScore: calculateActual(
+                              partKey,
+                              expect,
+                              maxScore,
+                              t60Score,
+                            ),
+                          },
+                          t90: {
+                            actualScore: calculateActual(
+                              partKey,
+                              expect,
+                              maxScore,
+                              t90Score,
+                            ),
+                          },
+                        };
+                      });
+                    };
+
+                    const items = {
+                      1.1: mapDbToState(result.data["1.1"], "p1"),
+                      1.2: mapDbToState(result.data["1.2"], "p1"),
+                      1.3: mapDbToState(result.data["1.3"], "p1"),
+                      2: mapDbToState(result.data["2"], "p2"),
+                      // ຕັດ '3' ອອກແລ້ວ
+                    };
+
+                    const calcTotal = (period) => {
+                      const p1Act =
+                        getSumPeriodAct(items["1.1"], period) +
+                        getSumPeriodAct(items["1.2"], period) +
+                        getSumPeriodAct(items["1.3"], period);
+                      const p2Act = getSumPeriodAct(items["2"], period);
+                      const totalAct = p1Act + p2Act; // ຕັດ p3Act ອອກ
+
+                      const p1Max =
+                        getSumPeriodMax(items["1.1"]) +
+                        getSumPeriodMax(items["1.2"]) +
+                        getSumPeriodMax(items["1.3"]);
+                      const p2Max = getSumPeriodMax(items["2"]);
+                      const totalMax = p1Max + p2Max; // ຕັດ p3Max ອອກ
+
+                      return totalMax > 0 ? (totalAct / totalMax) * 100 : 0;
+                    };
+
+                    return {
+                      ...item,
+                      calc_score_30: calcTotal("t30"),
+                      calc_score_60: calcTotal("t60"),
+                      calc_score_90: calcTotal("t90"),
+                    };
+                  }
+                } catch (e) {
+                  console.error(e);
+                }
+                return item;
+              }),
+            );
+            setEvaluations(updatedList);
+            setLoading(false);
+          };
+
+          const savedUser = JSON.parse(
+            localStorage.getItem("lth_erp_user") || "{}",
+          );
+          if (!savedUser.staffCode) {
+            alert("ບໍ່ພົບຂໍ້ມູນຜູ້ໃຊ້ ກະລຸນາ Login ໃໝ່");
+            return;
+          }
+          setCurrentUser(savedUser);
+
+          fetch(
+            `../api/api_get_history.php?role=${savedUser.roleId}&emp_id=${savedUser.staffCode}`,
+          )
+            .then((res) => res.json())
+            .then((data) => {
+              if (data.status === "success" && data.data) {
+                // Fetch details to calculate correct scores for table
+                fetchDetailsForTable(data.data);
+              } else {
+                setEvaluations([]);
+                setLoading(false);
+              }
+            })
+            .catch((err) => {
+              console.error(err);
+              setLoading(false);
+            });
+        }, []);
+
+        const getStatusBadge = (status) => {
+          if (!status) return null;
+
+          // ຖ້າເປັນການປະຕິເສດຈາກ CEO (ເຊິ່ງອາດຈະມີຫຼາຍຮອບ)
+          if (status.includes("reject_ceo")) {
+            let parts = [];
+            if (status.includes("reject_ceo_30")) parts.push("30");
+            if (status.includes("reject_ceo_60")) parts.push("60");
+            if (status.includes("reject_ceo_90")) parts.push("90");
+            return (
+              <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                CEO ປະຕິເສດ (ໃຫ້ແກ້ຮອບ {parts.join(", ")} ວັນ)
+              </span>
+            );
+          }
+
+          // ສຳລັບສະຖານະທຳມະດາ
+          const badges = {
+            draft: (
+              <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-xs font-bold shadow-sm">ສະບັບຮ່າງ (Draft)</span>
+            ),
+            pending_emp_target: (
+              <span className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">ລໍຖ້າພະນັກງານຮັບຊາບ (ຄະແນນ)</span>
+            ),
+            reject_target: (
+              <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm animate-pulse">❌ ພະນັກງານປະຕິເສດຄະແນນ</span>
+            ),
+            pending_emp_plan: (
+              <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ລໍຖ້າ ຜູ້ປະເມີນຮັບຊາບ
+              </span>
+            ),
+            reject_plan: (
+              <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ພະນັກງານປະຕິເສດ (ແຜນ)
+              </span>
+            ),
+            tracking_30: (
+              <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ກຳລັງຕິດຕາມ 30 ວັນ
+              </span>
+            ),
+            pending_mgr_30: (<span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-bold">⏳ MGR ກວດ 30 ວັນ</span>),
+            pending_mgr_60: (<span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-bold">⏳ MGR ກວດ 60 ວັນ</span>),
+            pending_mgr_90: (<span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-bold">⏳ MGR ກວດ 90 ວັນ</span>),
+            pending_mgr_final: (<span className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-xs font-bold">🏁 MGR Final Approve</span>),
+            approved: (<span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold">✅ ຜ່ານທົດລອງງານ</span>),
+            pending_emp_30: (
+              <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ລໍຖ້າພະນັກງານຮັບຊາບ (30 ວັນ)
+              </span>
+            ),
+            reject_30: (
+              <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ພະນັກງານປະຕິເສດ (30 ວັນ)
+              </span>
+            ),
+            tracking_60: (
+              <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ກຳລັງຕິດຕາມ 60 ວັນ
+              </span>
+            ),
+            pending_emp_60: (
+              <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ລໍຖ້າພະນັກງານຮັບຊາບ (60 ວັນ)
+              </span>
+            ),
+            reject_60: (
+              <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ພະນັກງານປະຕິເສດ (60 ວັນ)
+              </span>
+            ),
+            tracking_90: (
+              <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ກຳລັງປະເມີນ 90 ວັນ
+              </span>
+            ),
+            pending_emp_90: (
+              <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ລໍຖ້າພະນັກງານຮັບຊາບ (90 ວັນ)
+              </span>
+            ),
+            reject_90: (
+              <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ພະນັກງານປະຕິເສດ (90 ວັນ)
+              </span>
+            ),
+            pending_ceo: (
+              <span className="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ລໍຖ້າ CEO ອະນຸມັດ (Final)
+              </span>
+            ),
+            completed: (
+              <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                ສຳເລັດການປະເມີນ
+              </span>
+            ),
+          };
+          return (
+            badges[status] || (
+              <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                {status}
+              </span>
+            )
+          );
+        };
+
+        const shouldShowScore = (status, period, score) => {
+          const s = (status || "").toLowerCase();
+          const numScore = parseFloat(score) || 0;
+
+          // 🌟 ຖ້າມີຄະແນນໃນ Database ແລ້ວ (> 0) ໃຫ້ສະແດງສະເໝີ ບໍ່ວ່າສະຖານະຈະຖອຍຫຼັງໄປຮອບໃດກໍຕາມ
+          if (numScore > 0) return true;
+
+          // ໂລຈິກເດີມ ສຳລັບກໍລະນີຄະແນນເປັນ 0 ແຕ່ສະຖານະມາຮອດແລ້ວ
+          if (period === 30) {
+            return (
+              !s.includes("draft") &&
+              !s.includes("plan") &&
+              !s.includes("tracking_30")
+            );
+          }
+          if (period === 60) {
+            return (
+              s.includes("60") ||
+              s.includes("90") ||
+              s.includes("completed") ||
+              s.includes("pending_ceo")
+            );
+          }
+          if (period === 90) {
+            return (
+              s.includes("90") ||
+              s.includes("completed") ||
+              s.includes("pending_ceo")
+            );
+          }
+          return false;
+        };
+
+        const getTableGrade = (score) => {
+          const num = parseFloat(score);
+          if (isNaN(num) || num === 0)
+            return <span className="text-gray-400">-</span>;
+
+          if (num >= 90)
+            return (
+              <span className="text-emerald-600 font-bold text-lg">A</span>
+            );
+          if (num >= 83.35)
+            return <span className="text-blue-600 font-bold text-lg">B</span>;
+          if (num >= 76.65)
+            return <span className="text-yellow-600 font-bold text-lg">C</span>;
+          if (num >= 70)
+            return <span className="text-orange-500 font-bold text-lg">D</span>;
+          return <span className="text-red-600 font-bold text-lg">F</span>;
+        };
+
+        const handleViewDetails = async (item) => {
+          setSelectedEval(item);
+          setLoadingDetails(true);
+
+          try {
+            const response = await fetch(
+              `../api/api_get_eval_items.php?eval_id=${item.id}`,
+            );
+            const result = await response.json();
+
+            if (result.status === "success") {
+              const calculateActual = (partKey, expStr, maxStr, actStr) => {
+                const expNum = parseFloat(expStr) || 0;
+                const maxNum = parseFloat(maxStr) || 0;
+                const actNum = parseFloat(actStr);
+
+                if (isNaN(actNum) || actNum < 0) return 0;
+
+                if (partKey === "p1") {
+                  let percentage = 0;
+                  if (expNum === 5) {
+                    if (actNum >= 5) percentage = 100;
+                    else if (actNum === 4) percentage = 70;
+                    else percentage = 0;
+                  } else if (expNum > 0 && expNum < 5) {
+                    const diff = expNum - actNum;
+                    if (diff < 0) percentage = 100;
+                    else if (diff === 0) percentage = 90;
+                    else if (diff === 1) percentage = 70;
+                    else percentage = 0;
+                  }
+                  return parseFloat(((percentage / 100) * maxNum).toFixed(1));
+                } else {
+                  return actNum > maxNum ? maxNum : actNum;
+                }
+              };
+
+              const mapDbToState = (dbArr, partKey) => {
+                if (!dbArr || dbArr.length === 0) return [];
+                return dbArr.map((db) => {
+                  const expect = db.expect_level || 0;
+                  const maxScore = parseFloat(db.max_score) || 0;
+                  const t30Score =
+                    db.track_30_score !== null && db.track_30_score !== ""
+                      ? db.track_30_score
+                      : "";
+                  const t60Score =
+                    db.track_60_score !== null && db.track_60_score !== ""
+                      ? db.track_60_score
+                      : "";
+                  const t90Score =
+                    db.track_90_score !== null && db.track_90_score !== ""
+                      ? db.track_90_score
+                      : db.actual_level || "";
+
+                  return {
+                    id: db.id,
+                    title: db.title || "",
+                    expect: expect,
+                    maxScore: maxScore,
+                    t30: {
+                      status: db.track_30_status || "",
+                      comment: db.track_30_comment || "",
+                      score: t30Score,
+                      actualScore: calculateActual(
+                        partKey,
+                        expect,
+                        maxScore,
+                        t30Score,
+                      ),
+                    },
+                    t60: {
+                      status: db.track_60_status || "",
+                      comment: db.track_60_comment || "",
+                      score: t60Score,
+                      actualScore: calculateActual(
+                        partKey,
+                        expect,
+                        maxScore,
+                        t60Score,
+                      ),
+                    },
+                    t90: {
+                      status: db.track_90_status || "",
+                      comment: db.track_90_comment || "",
+                      score: t90Score,
+                      actualScore: calculateActual(
+                        partKey,
+                        expect,
+                        maxScore,
+                        t90Score,
+                      ),
+                    },
+                    expectedResult: db.expected_result || "",
+                  };
+                });
+              };
+
+              setEvalItems({
+                1.1: mapDbToState(result.data["1.1"], "p1"),
+                1.2: mapDbToState(result.data["1.2"], "p1"),
+                1.3: mapDbToState(result.data["1.3"], "p1"),
+                2: mapDbToState(result.data["2"], "p2"),
+                // ຕັດ '3' ອອກແລ້ວ
+              });
+            }
+          } catch (err) {
+            console.error("Failed to fetch details", err);
+            alert("ບໍ່ສາມາດດຶງຂໍ້ມູນລາຍລະອຽດໄດ້");
+          } finally {
+            setLoadingDetails(false);
+          }
+        };
+
+        const handleEmpAction = async (evalId, currentStatus, actionType) => {
+          let nextStatus = "";
+          let actionWord = actionType === "ack" ? "ຮັບຊາບ" : "ປະຕິເສດ";
+
+          if (confirm(`ທ່ານຢືນຢັນທີ່ຈະ ${actionWord} ຜົນການປະເມີນນີ້ບໍ່?`)) {
+            if (actionType === "reject") {
+              if (currentStatus === "pending_emp_plan")
+                nextStatus = "reject_plan";
+              else if (currentStatus === "pending_emp_30")
+                nextStatus = "reject_30";
+              else if (currentStatus === "pending_emp_60")
+                nextStatus = "reject_60";
+              else if (currentStatus === "pending_emp_90")
+                nextStatus = "reject_90";
+            } else if (actionType === "ack") {
+              if (currentStatus === "pending_emp_target")
+                // <--- ປ່ຽນບ່ອນນີ້
+                nextStatus = "tracking_30";
+              else if (currentStatus === "pending_emp_30")
+                nextStatus = "tracking_60";
+              else if (currentStatus === "pending_emp_60")
+                nextStatus = "tracking_90";
+              else if (currentStatus === "pending_emp_90")
+                nextStatus = "pending_mgr_final";  // → MGR Final Approve before CEO
+            }
+
+            try {
+              const response = await fetch("../api/api_update_status.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ eval_id: evalId, status: nextStatus }),
+              });
+              const result = await response.json();
+              if (result.status === "success") {
+                alert(`ດຳເນີນການ ${actionWord} ສຳເລັດແລ້ວ!`);
+                window.location.reload();
+              } else {
+                alert("ເກີດຂໍ້ຜິດພາດ: " + result.message);
+              }
+            } catch (err) {
+              alert("ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໄດ້.");
+            }
+          }
+        };
+
+        const handleCeoAction = async (evalId, newStatus) => {
+          const actionText = newStatus === "completed" ? "ອະນຸມັດ" : "ປະຕິເສດ";
+          if (confirm(`ທ່ານຢືນຢັນທີ່ຈະ ${actionText} ໃບປະເມີນນີ້ແລ້ວບໍ່?`)) {
+            try {
+              const response = await fetch("../api/api_update_status.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ eval_id: evalId, status: newStatus }),
+              });
+
+              const result = await response.json();
+              if (result.status === "success") {
+                alert(`ດຳເນີນການ ${actionText} ສຳເລັດແລ້ວ!`);
+                window.location.reload();
+              } else {
+                alert("ເກີດຂໍ້ຜິດພາດ: " + result.message);
+              }
+            } catch (err) {
+              alert("ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໄດ້.");
+            }
+          }
+        };
+
+        // ===================== Helpers =====================
+        const doStatusUpdate = async (evalId, newStatus, remark=null) => {
+          setIsActioning(true);
+          try {
+            const body = { eval_id: evalId, status: newStatus };
+            if (remark) body.remark = remark;
+            const res    = await fetch("../api/api_update_status.php", { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+            const result = await res.json();
+            if (result.status === 'success') {
+              setEvaluations(prev => prev.map(e => e.id===evalId ? {...e, status:newStatus} : e));
+              if (selectedEval?.id===evalId) setSelectedEval(prev=>({...prev, status:newStatus}));
+              return true;
+            } else { showToast('Error: '+result.message, 'error'); return false; }
+          } catch { showToast('ບໍ່ສາມາດເຊື່ອມຕໍ່ເຊີບເວີ', 'error'); return false; }
+          finally { setIsActioning(false); }
+        };
+
+        // ===================== Employee Ack =====================
+        const handleEmpAck = (item) => {
+          const map = { pending_emp_target:'tracking_30', pending_emp_30:'tracking_60', pending_emp_60:'tracking_90', pending_emp_90:'pending_mgr_final' };
+          const next = map[item.status];
+          if (!next) return;
+          const label = item.status==='pending_emp_target'?'ຮັບຊາບຄະແນນ & ເລີ່ມ 30 ວັນ': item.status==='pending_emp_30'?'ຮັບຊາບ 30 ວັນ': item.status==='pending_emp_60'?'ຮັບຊາບ 60 ວັນ':'ສົ່ງໃຫ້ CEO ອະນຸມັດ';
+          openConfirm({ title:'ຢືນຢັນຮັບຊາບ', body:label+' ສຳລັບ '+item.emp_name+'?', type:'info', confirmLabel:'ຢືນຢັນ' }, async()=>{
+            if (await doStatusUpdate(item.id, next)) showToast('ຮັບຊາບສຳເລັດ ✅');
+          });
+        };
+
+        // ===================== Employee Reject =====================
+        const handleEmpReject = (item) => {
+          const map = { pending_emp_plan:'reject_plan', pending_emp_target:'reject_target', pending_emp_30:'reject_30', pending_emp_60:'reject_60', pending_emp_90:'reject_90' };
+          const next = map[item.status];
+          if (!next) return;
+          openConfirm({ title:'ຢືນຢັນການປະຕິເສດ', body:'ສົ່ງກັບ MGR ເພື່ອທົບທວນ?', type:'danger', confirmLabel:'ຢືນຢັນປະຕິເສດ' }, async()=>{
+            if (await doStatusUpdate(item.id, next)) showToast('ສົ່ງກັບ MGR ສຳເລັດ ↩️', 'info');
+          });
+        };
+
+        // ===================== CEO Approve =====================
+        const handleCeoApprove = (item) => {
+          // ✅ BUG FIX: ໃຊ້ parseFloat ກ່ອນ compare ເພື່ອຫຼີກລ້ຽງ string>number bug
+          const score = parseFloat(item.calc_score_90 || item.net_score_90 || 0);
+          const scoreDisplay = score.toFixed(1);
+          openConfirm({ title:'Approve ໃບປະເມີນ', body:'ອະນຸມັດ: '+item.emp_name, sub: score>0?'ຄະແນນ 90 ວັນ: '+scoreDisplay+'%':null, type:'success', confirmLabel:'✅ Approve' }, async()=>{
+            if (await doStatusUpdate(item.id, 'completed')) showToast('Approve ສຳເລັດ ✅');
+          });
+        };
+
+        // ===================== CEO Reject (opens modal) =====================
+        const handleCeoReject = (item) => setRejectModal({ isOpen:true, evalId:item.id, targetPeriods:['reject_ceo_90'], comment:'' });
+
+        const submitCeoReject = async () => {
+          if (rejectModal.targetPeriods.length===0) return showToast('ເລືອກຢ່າງໜ້ອຍ 1 ຮອບ', 'error');
+          if (!rejectModal.comment.trim())           return showToast('ກະລຸນາໃສ່ເຫດຜົນ', 'error');
+          // ✅ BUG FIX: ເກົ່າ join(',') ທຳໃຫ້ status = 'reject_ceo_30,reject_ceo_90' (invalid)
+          // ແກ້: ໃຊ້ status = 'reject_ceo_90' ສະເໝີ + ບັນທຶກ period ໄວ້ໃນ remark
+          const periodLabels = rejectModal.targetPeriods.map(p =>
+            p==='reject_ceo_30'?'30 ວັນ': p==='reject_ceo_60'?'60 ວັນ':'90 ວັນ'
+          ).join(', ');
+          const fullRemark = '[CEO Reject ຮອບ: ' + periodLabels + '] ' + rejectModal.comment;
+          const ok = await doStatusUpdate(rejectModal.evalId, 'reject_ceo_90', fullRemark);
+          if (ok) { setRejectModal({isOpen:false,evalId:null,targetPeriods:['reject_ceo_90'],comment:''}); showToast('ສົ່ງກັບ Manager ແກ້ໄຂ ↩️', 'info'); }
+        };
+
+        // ===================== Grade (MGR) =====================
+        const handleGrade = (item) => { window.location.href = `probation_evaluation_mgr.html?emp_id=${item.emp_id}`; };
+
+        // ===================== Pending items filter =====================
+        const myStaff = String(currentUser?.staffCode||'').trim();
+        const isCeo   = currentUser?.role==='management'||currentUser?.roleId==='management';
+        const isMgr   = isCeo||currentUser?.role==='manager'||currentUser?.roleId==='mgr';
+        const pendingItems = evaluations.filter(item=>{
+          const isMyDoc = myStaff===String(item.emp_id||'').trim();
+          // ✅ BUG FIX: ຮອງຮັບ evaluator_id='CEO' → management role ຖືກຖືວ່າເປັນ designated evaluator
+          const isDesigEval = String(item.evaluator_id||'').split(',').map(s=>s.trim()).includes(myStaff)
+                           || (isCeo && String(item.evaluator_id||'').split(',').map(s=>s.trim()).includes('CEO'));
+          if (isCeo && item.status==='pending_ceo') return true;
+          if (isMyDoc && item.status.startsWith('pending_emp')) return true;
+          // pending_mgr_* only for designated evaluator (not CEO seeing all)
+          if (!isMyDoc && item.status!=='draft' && isDesigEval && (
+            item.status.startsWith('pending_mgr_') ||
+            item.status==='pending_emp_plan' ||
+            item.status.startsWith('reject_')
+          )) return true;
+          return false;
+        });
+
+        if (loading) {
+          return <div className="flex h-screen items-center justify-center"><div className="loader-spinner"></div></div>;
+        }
+
+        return (
+          <div className="max-w-[1500px] mx-auto p-4 md:p-8">
+
+            {/* ===== Header ===== */}
+            <div className="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100 mb-5 flex justify-between items-center">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-purple-100 text-purple-600 rounded-2xl flex items-center justify-center">
+                  <i data-lucide="inbox" className="w-7 h-7"></i>
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold text-gray-800">ປະຫວັດການປະເມີນ ແລະ ການອະນຸມັດ</h1>
+                  <p className="text-purple-600 text-sm font-medium">Evaluation History & Approvals</p>
+                </div>
+              </div>
+              <div className="text-right hidden md:block">
+                <p className="text-xs text-gray-400">ຜູ້ໃຊ້:</p>
+                <p className="font-bold text-emerald-800 text-sm">{currentUser?.name} <span className="text-gray-400 font-normal">({currentUser?.role})</span></p>
+              </div>
+            </div>
+
+            {/* ===== Tabs ===== */}
+            <div className="flex gap-2 mb-5">
+              <button onClick={()=>setActiveTab('pending')}
+                className={`px-5 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2 ${activeTab==='pending'?'bg-emerald-600 text-white shadow-md':'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
+                ⚡ ຕ້ອງດຳເນີນການ
+                {pendingItems.length>0 && <span className={`px-2 py-0.5 rounded-full text-xs font-black ${activeTab==='pending'?'bg-white text-emerald-700':'bg-red-500 text-white'}`}>{pendingItems.length}</span>}
+              </button>
+              <button onClick={()=>setActiveTab('all')}
+                className={`px-5 py-2.5 rounded-xl font-bold text-sm transition ${activeTab==='all'?'bg-emerald-600 text-white shadow-md':'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
+                📋 ທັງໝົດ ({evaluations.length})
+              </button>
+            </div>
+
+            {/* ===== TAB: PENDING ===== */}
+            {activeTab==='pending' && (
+              pendingItems.length===0
+              ? <div className="bg-white rounded-2xl border border-dashed border-gray-200 py-16 flex flex-col items-center gap-3 text-gray-400">
+                  <i data-lucide="check-circle" className="w-14 h-14 text-emerald-200"></i>
+                  <p className="font-bold text-lg">ບໍ່ມີລາຍການທີ່ຕ້ອງດຳເນີນການ</p>
+                  <p className="text-sm">ທຸກຢ່າງຮຽບຮ້ອຍ ✅</p>
+                </div>
+              : <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {pendingItems.map(item=>(
+                    <PendingCard key={item.id} item={item} currentUser={currentUser}
+                      getStatusBadge={getStatusBadge} getTableGrade={getTableGrade} shouldShowScore={shouldShowScore}
+                      onViewDetail={handleViewDetails}
+                      onEmpAck={handleEmpAck}
+                      onEmpReject={handleEmpReject}
+                      onCeoApprove={handleCeoApprove}
+                      onCeoReject={handleCeoReject}
+                      onGrade={handleGrade}
+                    />
+                  ))}
+                </div>
+            )}
+
+            {/* ===== TAB: ALL ===== */}
+            {activeTab==='all' && (
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-gray-50 text-gray-700 border-b">
+                      <tr>
+                        <th className="p-4 font-bold">ID</th>
+                        <th className="p-4 font-bold">ວັນທີ</th>
+                        <th className="p-4 font-bold">ພະນັກງານ</th>
+                        <th className="p-4 font-bold">ຜູ້ປະເມີນ</th>
+                        <th className="p-4 font-bold text-center border-l border-gray-200">30 ວັນ</th>
+                        <th className="p-4 font-bold text-center">60 ວັນ</th>
+                        <th className="p-4 font-bold text-center bg-emerald-50">90 ວັນ</th>
+                        <th className="p-4 font-bold text-center border-l border-gray-200">ສະຖານະ</th>
+                        <th className="p-4 font-bold text-center">ຈັດການ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {evaluations.length>0 ? evaluations.map(item=>(
+                        <tr key={item.id} className={`hover:bg-emerald-50/40 transition-colors ${item.status==='pending_ceo'?'bg-yellow-50/30':''}`}>
+                          <td className="p-4 text-gray-500 font-mono text-xs">#{item.id}</td>
+                          <td className="p-4 text-xs text-gray-500">{new Date(item.created_at).toLocaleDateString('en-GB')}</td>
+                          <td className="p-4 font-bold text-gray-800 text-sm">{item.emp_name}<br/><span className="text-xs text-gray-400 font-normal">[{item.emp_id}]</span></td>
+                          <td className="p-4 text-gray-600 text-xs">{item.evaluator_name}</td>
+                          <td className="p-4 text-center border-l border-gray-100">
+                            {shouldShowScore(item.status,30,item.calc_score_30)?<React.Fragment><span className="font-bold text-gray-600 block">{parseFloat(item.calc_score_30||0).toFixed(1)}%</span>{getTableGrade(item.calc_score_30)}</React.Fragment>:<span className="text-gray-300">–</span>}
+                          </td>
+                          <td className="p-4 text-center border-l border-gray-100">
+                            {shouldShowScore(item.status,60,item.calc_score_60)?<React.Fragment><span className="font-bold text-gray-600 block">{parseFloat(item.calc_score_60||0).toFixed(1)}%</span>{getTableGrade(item.calc_score_60)}</React.Fragment>:<span className="text-gray-300">–</span>}
+                          </td>
+                          <td className="p-4 text-center bg-emerald-50/50">
+                            {shouldShowScore(item.status,90,item.calc_score_90)?<React.Fragment><span className="font-bold text-emerald-700 text-base block">{parseFloat(item.calc_score_90||0).toFixed(1)}%</span>{getTableGrade(item.calc_score_90)}</React.Fragment>:<span className="text-gray-300">–</span>}
+                          </td>
+                          <td className="p-4 text-center border-l border-gray-100">{getStatusBadge(item.status)}</td>
+                          <td className="p-4 text-center">
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              {/* Employee */}
+                              {myStaff===String(item.emp_id||'').trim() && item.status.startsWith('pending_emp') && <>
+                                <button onClick={()=>handleEmpAck({...item})}
+                                  className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs transition shadow-sm">ຮັບຊາບ</button>
+                                {item.status.startsWith('pending_emp') &&
+                                  <button onClick={()=>handleEmpReject({...item})}
+                                    className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg font-bold text-xs transition">↩️</button>}
+                              </>}
+                              {/* CEO */}
+                              {isCeo && item.status==='pending_ceo' && <>
+                                <button onClick={()=>handleCeoApprove({...item})} className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs transition shadow-sm">✅</button>
+                                <button onClick={()=>handleCeoReject({...item})}  className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg font-bold text-xs transition">❌</button>
+                              </>}
+                              {/* MGR */}
+                              {isMgr && myStaff!==String(item.emp_id||'').trim() && item.status!=='draft' &&
+                                String(item.evaluator_id||'').split(',').map(s=>s.trim()).includes(myStaff) &&
+                                (item.status.startsWith('pending_mgr_')||item.status==='pending_emp_plan'||item.status.startsWith('reject_')) &&
+                                <button onClick={()=>handleGrade({...item})} className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs transition shadow-sm">✏️</button>}
+                              {/* Detail */}
+                              <button onClick={()=>handleViewDetails({...item})} className="bg-gray-100 hover:bg-gray-200 text-gray-600 px-3 py-1.5 rounded-lg font-bold text-xs transition border border-gray-200">🔍</button>
+                            </div>
+                          </td>
+                        </tr>
+                      )) : (
+                        <tr><td colSpan="9" className="p-12 text-center text-gray-300"><i data-lucide="file-x" className="w-12 h-12 mx-auto mb-3"></i><p>ບໍ່ມີຂໍ້ມູນ</p></td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ===== DETAIL MODAL ===== */}
+            {selectedEval && (
+              <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div className="bg-white rounded-3xl shadow-2xl w-full max-w-[1600px] max-h-[90vh] flex flex-col my-8">
+                  {/* Sticky header with action buttons */}
+                  <div className="bg-emerald-700 px-5 py-4 flex justify-between items-center text-white shrink-0 rounded-t-3xl">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <i data-lucide="file-check" className="w-5 h-5 shrink-0"></i>
+                      <div className="min-w-0">
+                        <p className="font-black leading-tight truncate">#{selectedEval.id} — {selectedEval.emp_name}</p>
+                        <div className="mt-0.5">{getStatusBadge(selectedEval.status)}</div>
+                      </div>
+                    </div>
+                    {/* 🌟 Action buttons อยู่ที่นี่เสมอ ไม่ต้อง scroll 🌟 */}
+                    <div className="flex items-center gap-2 shrink-0 ml-3">
+                      {isCeo && selectedEval.status==='pending_ceo' && <>
+                        <button onClick={()=>handleCeoApprove({...selectedEval, calc_score_90: (() => {
+                          const getSumMax=(a)=>(a||[]).reduce((s,i)=>s+(parseFloat(i.maxScore)||0),0);
+                          const getSumAct=(a,p)=>(a||[]).reduce((s,i)=>s+(parseFloat(i[p]?.actualScore)||0),0);
+                          const tMax=getSumMax(evalItems['1.1'])+getSumMax(evalItems['1.2'])+getSumMax(evalItems['1.3'])+getSumMax(evalItems['2']);
+                          const tAct=getSumAct(evalItems['1.1'],'t90')+getSumAct(evalItems['1.2'],'t90')+getSumAct(evalItems['1.3'],'t90')+getSumAct(evalItems['2'],'t90');
+                          return tMax>0?(tAct/tMax)*100:0;
+                        })()})}
+                          className="bg-white text-emerald-700 hover:bg-emerald-50 px-4 py-2 rounded-xl font-black text-sm shadow-md transition">
+                          ✅ Approve
+                        </button>
+                        <button onClick={()=>handleCeoReject({...selectedEval})}
+                          className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl font-black text-sm shadow-md transition">
+                          ❌ Reject
+                        </button>
+                      </>}
+                      {myStaff===String(selectedEval.emp_id||'').trim() && selectedEval.status.startsWith('pending_emp') && <>
+                        <button onClick={()=>handleEmpAck({...selectedEval})}
+                          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl font-black text-sm shadow-md transition">
+                          👁️ ຮັບຊາບ
+                        </button>
+                        {selectedEval.status.startsWith('pending_emp') &&
+                          <button onClick={()=>handleEmpReject({...selectedEval})}
+                            className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl font-black text-sm shadow-md transition">
+                            ↩️ ປະຕິເສດ
+                          </button>}
+                      </>}
+                      <button onClick={()=>setSelectedEval(null)} className="hover:bg-white/20 p-2 rounded-full transition ml-1">
+                        <i data-lucide="x" className="w-5 h-5"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Scrollable body */}
+                  <div className="p-6 overflow-y-auto bg-gray-50 flex-1">
+                    <div className="grid grid-cols-2 gap-4 mb-6">
+                      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                        <p className="text-xs text-gray-500 mb-1">ຜູ້ຖືກປະເມີນ</p>
+                        <p className="font-bold">{selectedEval.emp_name}</p>
+                        <p className="text-sm text-gray-500">[{selectedEval.emp_id}]</p>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                        <p className="text-xs text-gray-500 mb-1">ຜູ້ປະເມີນ</p>
+                        <p className="font-bold">{selectedEval.evaluator_name}</p>
+                        <p className="text-sm text-gray-500">[{selectedEval.evaluator_id||'-'}]</p>
+                      </div>
+                    </div>
+
+                    {loadingDetails
+                      ? <div className="py-12 flex flex-col items-center"><div className="loader-spinner mb-3"></div><p className="text-emerald-600 font-bold animate-pulse">ກຳລັງດຶງຂໍ້ມູນ...</p></div>
+                      : <div className="space-y-8">
+                          <div>
+                            <h2 className="text-xl font-bold text-emerald-800 mb-4 flex items-center gap-2">
+                              <span className="w-8 h-8 bg-emerald-600 text-white rounded-full flex items-center justify-center text-sm">1</span>
+                              ส่วนที่ 1: สมรรถนะหลัก (Competencies)
+                            </h2>
+                            <Part1TableReadOnly title="1.1 Company Core Competency" data={evalItems['1.1']} criteriaTitle="ส่วนที่ 1.1"/>
+                            <Part1TableReadOnly title="1.2 Functional Competency"   data={evalItems['1.2']} criteriaTitle="ส่วนที่ 1.2"/>
+                            <Part1TableReadOnly title="1.3 Managerial Competency"   data={evalItems['1.3']} criteriaTitle="ส่วนที่ 1.3"/>
+                          </div>
+                          <div>
+                            <h2 className="text-xl font-bold text-emerald-800 mb-4 flex items-center gap-2">
+                              <span className="w-8 h-8 bg-emerald-600 text-white rounded-full flex items-center justify-center text-sm">2</span>
+                              ส่วนที่ 2: เป้าหมายในการทำงาน (Job Goal)
+                            </h2>
+                            <Part2TableReadOnly title="Job Goals" titleHeader="ผลงานหลัก (Key Result Area)" data={evalItems['2']}/>
+                          </div>
+                        </div>}
+
+                    {/* Score summary */}
+                    {(() => {
+                      let ap='t30';
+                      if (selectedEval.status.includes('60')) ap='t60';
+                      else if (selectedEval.status.includes('90')||selectedEval.status==='pending_ceo'||selectedEval.status==='completed') ap='t90';
+                      const lbl = ap==='t30'?'30 ວັນ':ap==='t60'?'60 ວັນ':'90 ວັນ (Final)';
+                      const getSumMax=(a)=>(a||[]).reduce((s,i)=>s+(parseFloat(i.maxScore)||0),0);
+                      const getSumAct=(a,p)=>(a||[]).reduce((s,i)=>s+(parseFloat(i[p]?.actualScore)||0),0);
+                      const tMax=getSumMax(evalItems['1.1'])+getSumMax(evalItems['1.2'])+getSumMax(evalItems['1.3'])+getSumMax(evalItems['2']);
+                      const tAct=getSumAct(evalItems['1.1'],ap)+getSumAct(evalItems['1.2'],ap)+getSumAct(evalItems['1.3'],ap)+getSumAct(evalItems['2'],ap);
+                      const net = tMax>0?(tAct/tMax)*100:0;
+                      const grade = net>=90?'Excellent':net>=83.35?'Good':net>=76.65?'Fair':net>=70?'Poor':'Fail';
+                      const gc    = net>=90?'text-emerald-400':net>=83.35?'text-blue-400':net>=76.65?'text-yellow-400':net>=70?'text-orange-400':'text-red-400';
+                      return (
+                        <div className="flex justify-between items-center p-6 bg-emerald-900 text-white rounded-2xl shadow-xl mt-8">
+                          <div>
+                            <p className="text-emerald-200 text-sm mb-1">ຄະແນນລວມ ({lbl})</p>
+                            <div className="flex items-baseline gap-2">
+                              <p className="text-5xl font-black">{net.toFixed(1)}%</p>
+                              <span className={`text-xl font-bold ${gc}`}>({grade})</span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-emerald-200 text-sm mb-2">ສະຖານະ</p>
+                            <div className="bg-white/10 px-4 py-2 rounded-xl inline-block">{getStatusBadge(selectedEval.status)}</div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Footer */}
+                  <div className="p-4 bg-white border-t border-gray-100 flex justify-end shrink-0 rounded-b-3xl">
+                    <button onClick={()=>setSelectedEval(null)} className="px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition">ປິດ</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ===== CEO REJECT MODAL ===== */}
+            {rejectModal.isOpen && (
+              <div className="fixed inset-0 bg-black/60 z-[70] flex items-end md:items-center justify-center p-4">
+                <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl">
+                  <div className="p-5 bg-red-50 border-b border-red-100 rounded-t-2xl">
+                    <h3 className="text-lg font-black text-red-700">❌ Reject & ສົ່ງກັບ Manager</h3>
+                    <p className="text-xs text-red-400 mt-1">ເລືອກຮອບທີ່ຕ້ອງການໃຫ້ແກ້ໄຂ</p>
+                  </div>
+                  <div className="p-5">
+                    <div className="grid grid-cols-3 gap-2 mb-4">
+                      {[{k:'reject_ceo_30',l:'30 ວັນ'},{k:'reject_ceo_60',l:'60 ວັນ'},{k:'reject_ceo_90',l:'90 ວັນ (Final)'}].map(({k,l})=>{
+                        const active = rejectModal.targetPeriods.includes(k);
+                        return (
+                          <button key={k} onClick={()=>{
+                            const np = active ? rejectModal.targetPeriods.filter(p=>p!==k) : [...rejectModal.targetPeriods, k];
+                            setRejectModal({...rejectModal, targetPeriods:np});
+                          }}
+                          className={`py-2.5 rounded-xl text-sm font-bold border-2 transition ${active?'bg-red-600 text-white border-red-600 shadow-md':'bg-white text-gray-600 border-gray-200 hover:border-red-300'}`}>
+                            {l}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <label className="block text-sm font-bold mb-1.5 text-gray-700">ເຫດຜົນ <span className="text-red-500">*</span></label>
+                    <textarea
+                      className="w-full border-2 border-gray-200 focus:border-red-400 rounded-xl p-3 mb-4 min-h-[90px] outline-none text-sm transition"
+                      placeholder="ລະບຸເຫດຜົນ..."
+                      value={rejectModal.comment}
+                      onChange={e=>setRejectModal({...rejectModal, comment:e.target.value})}
+                    />
+                    <div className="flex gap-3">
+                      <button onClick={()=>setRejectModal({isOpen:false,evalId:null,targetPeriods:['reject_ceo_90'],comment:''})}
+                        className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition">ຍົກເລີກ</button>
+                      <button onClick={submitCeoReject} disabled={isActioning}
+                        className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition shadow-md disabled:opacity-60">
+                        {isActioning?'ກຳລັງສົ່ງ...':'ຢືນຢັນ'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Custom Confirm Dialog */}
+            <ConfirmDialog
+              dialog={confirmDialog}
+              onConfirm={async()=>{ setConfirmDialog({isOpen:false}); if(pendingAction){ await pendingAction(); setPendingAction(null); } }}
+              onCancel={()=>{ setConfirmDialog({isOpen:false}); setPendingAction(null); }}
+            />
+
+            {/* Toast */}
+            <Toast toast={toast} />
+          </div>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+
+      setTimeout(() => {
+        if (window.lucide) window.lucide.createIcons();
+      }, 500);
+    </script>
+  </body>
+</html>

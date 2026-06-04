@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Approver Dashboard - LTH</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Noto Sans Lao', sans-serif; background-color: #f3f4f6; }</style>
+</head>
+<body class="p-4 md:p-8">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const ApproverDashboard = () => {
+            const [evaluations, setEvaluations] = useState([]);
+            const [selectedEval, setSelectedEval] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [rejectReason, setRejectReason] = useState("");
+
+            // ດຶງຂໍ້ມູນໃບປະເມີນທີ່ລໍຖ້າການອະນຸມັດ
+            useEffect(() => {
+                fetchEvaluations();
+            }, []);
+
+            const fetchEvaluations = async () => {
+                setLoading(true);
+                try {
+                    // ດຽວເຮົາຈະສ້າງໄຟລ໌ API ນີ້ໃນຂັ້ນຕອນຕໍ່ໄປ
+                    const response = await fetch('./api_get_evaluations.php');
+                    const data = await response.json();
+                    if(data.status === 'success') {
+                        setEvaluations(data.data);
+                    }
+                } catch (error) {
+                    console.log("Waiting for API or API Error:", error);
+                    // ຂໍ້ມູນຈຳລອງ (Mock Data) ໄວ້ເບິ່ງໜ້າຕາກ່ອນ API ຈະສຳເລັດ
+                    setEvaluations([
+                        { id: 1, emp_id: "925343", emp_name: "Anousack Phanthanivong", eval_type: "probation", total_score: 85.5, grade: "B", decision: "pass", status: "pending", created_at: "2026-04-08 10:00:00", evaluator_username: "manager1" },
+                        { id: 2, emp_id: "925371", emp_name: "Souksakhone Simmaly", eval_type: "probation", total_score: 65.0, grade: "D", decision: "extend", status: "pending", created_at: "2026-04-07 14:30:00", evaluator_username: "manager1" }
+                    ]);
+                }
+                setLoading(false);
+            };
+
+            const handleAction = async (status) => {
+                if (status === 'rejected' && !rejectReason.trim()) {
+                    alert("ກະລຸນາໃສ່ເຫດຜົນການປະຕິເສດ!");
+                    return;
+                }
+
+                if(confirm(`ທ່ານແນ່ໃຈບໍ່ທີ່ຈະ ${status === 'approved' ? 'ອະນຸມັດ' : 'ປະຕິເສດ'} ໃບປະເມີນນີ້?`)) {
+                    // ໂຄ້ດສຳລັບສົ່ງ API ໄປອັບເດດສະຖານະໃນຖານຂໍ້ມູນ (ຈະເຮັດໃນບາດກ້າວຕໍ່ໄປ)
+                    alert(`✅ ສັ່ງ ${status} ໃບປະເມີນ ID: ${selectedEval.id} ສຳເລັດແລ້ວ!`);
+                    
+                    // ອັບເດດໜ້າຈໍປອມໆໄປກ່ອນ
+                    setEvaluations(evaluations.filter(e => e.id !== selectedEval.id));
+                    setSelectedEval(null);
+                    setRejectReason("");
+                }
+            };
+
+            return (
+                <div className="max-w-6xl mx-auto bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
+                    <div className="bg-emerald-800 p-6 text-white flex justify-between items-center">
+                        <div>
+                            <h1 className="text-2xl font-bold">ລາຍການລໍຖ້າອະນຸມັດການປະເມີນ</h1>
+                            <p className="text-emerald-200 mt-1">Pending Evaluation Approvals</p>
+                        </div>
+                        <div className="bg-white/20 p-3 rounded-lg font-bold">
+                            ລໍຖ້າອະນຸມັດ: {evaluations.length} ລາຍການ
+                        </div>
+                    </div>
+
+                    <div className="p-6">
+                        {loading ? (
+                            <div className="text-center py-10 text-gray-500">ກຳລັງໂຫຼດຂໍ້ມູນ...</div>
+                        ) : evaluations.length === 0 ? (
+                            <div className="text-center py-10 text-emerald-600 font-bold bg-emerald-50 rounded-xl border border-emerald-100">
+                                🎉 ບໍ່ມີລາຍການລໍຖ້າອະນຸມັດໃນຕອນນີ້!
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="bg-gray-100 text-gray-700 text-sm">
+                                            <th className="p-4 border-b">ID</th>
+                                            <th className="p-4 border-b">ພະນັກງານ (Employee)</th>
+                                            <th className="p-4 border-b">ປະເພດ (Type)</th>
+                                            <th className="p-4 border-b">ຄະແນນ (Score)</th>
+                                            <th className="p-4 border-b">ເກຣດ (Grade)</th>
+                                            <th className="p-4 border-b">ການຕັດສິນ (Decision)</th>
+                                            <th className="p-4 border-b text-center">ຈັດການ (Action)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {evaluations.map((evalItem) => (
+                                            <tr key={evalItem.id} className="border-b hover:bg-gray-50 transition-colors">
+                                                <td className="p-4 text-gray-500">#{evalItem.id}</td>
+                                                <td className="p-4">
+                                                    <p className="font-bold text-gray-800">{evalItem.emp_name}</p>
+                                                    <p className="text-xs text-gray-500">ລະຫັດ: {evalItem.emp_id}</p>
+                                                </td>
+                                                <td className="p-4">
+                                                    <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs font-bold uppercase">
+                                                        {evalItem.eval_type}
+                                                    </span>
+                                                </td>
+                                                <td className="p-4 font-bold text-gray-700">{evalItem.total_score}</td>
+                                                <td className="p-4 font-black text-lg text-emerald-600">{evalItem.grade}</td>
+                                                <td className="p-4">
+                                                    {evalItem.decision === 'pass' && <span className="text-green-600 font-bold">✅ ຜ່ານ</span>}
+                                                    {evalItem.decision === 'extend' && <span className="text-yellow-600 font-bold">⏳ ຕໍ່ໂປຣ</span>}
+                                                    {evalItem.decision === 'fail' && <span className="text-red-600 font-bold">❌ ບໍ່ຜ່ານ</span>}
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    <button 
+                                                        onClick={() => setSelectedEval(evalItem)}
+                                                        className="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors"
+                                                    >
+                                                        ກວດສອບ
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Modal ກວດສອບລາຍລະອຽດແລ້ວອະນຸມັດ */}
+                    {selectedEval && (
+                        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+                            <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+                                <div className="bg-gray-800 p-4 flex justify-between items-center text-white">
+                                    <h2 className="font-bold text-lg">📝 ພິຈາລະນາໃບປະເມີນ #{selectedEval.id}</h2>
+                                    <button onClick={() => {setSelectedEval(null); setRejectReason("");}} className="text-gray-400 hover:text-white">
+                                        ✕
+                                    </button>
+                                </div>
+                                
+                                <div className="p-6 overflow-y-auto flex-1 bg-gray-50">
+                                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm mb-6">
+                                        <h3 className="font-bold text-gray-700 border-b pb-2 mb-3">ຂໍ້ມູນຜູ້ຖືກປະເມີນ</h3>
+                                        <div className="grid grid-cols-2 gap-4 text-sm">
+                                            <div><span className="text-gray-500">ຊື່ພະນັກງານ:</span> <span className="font-bold">{selectedEval.emp_name}</span></div>
+                                            <div><span className="text-gray-500">ລະຫັດ:</span> <span className="font-bold">{selectedEval.emp_id}</span></div>
+                                            <div><span className="text-gray-500">ປະເພດປະເມີນ:</span> <span className="font-bold uppercase text-blue-600">{selectedEval.eval_type}</span></div>
+                                            <div><span className="text-gray-500">ຜູ້ປະເມີນ (ລູກນ້ອງ):</span> <span className="font-bold">{selectedEval.evaluator_username}</span></div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm mb-6 text-center">
+                                        <h3 className="font-bold text-gray-700 border-b pb-2 mb-3 text-left">ຜົນສະຫຼຸບການປະເມີນ</h3>
+                                        <div className="flex justify-center items-center gap-8 py-4">
+                                            <div>
+                                                <p className="text-gray-500 text-sm">ຄະແນນລວມ</p>
+                                                <p className="text-4xl font-black text-gray-800">{selectedEval.total_score}</p>
+                                            </div>
+                                            <div className="w-px h-16 bg-gray-300"></div>
+                                            <div>
+                                                <p className="text-gray-500 text-sm">ເກຣດ (Grade)</p>
+                                                <p className="text-4xl font-black text-emerald-600">{selectedEval.grade}</p>
+                                            </div>
+                                            <div className="w-px h-16 bg-gray-300"></div>
+                                            <div>
+                                                <p className="text-gray-500 text-sm">ການຕັດສິນ</p>
+                                                <p className="text-2xl font-bold mt-1">
+                                                    {selectedEval.decision === 'pass' && <span className="text-green-600 bg-green-50 px-3 py-1 rounded">✅ ຜ່ານການທົດລອງງານ</span>}
+                                                    {selectedEval.decision === 'extend' && <span className="text-yellow-600 bg-yellow-50 px-3 py-1 rounded">⏳ ຕໍ່ອາຍຸການທົດລອງງານ</span>}
+                                                    {selectedEval.decision === 'fail' && <span className="text-red-600 bg-red-50 px-3 py-1 rounded">❌ ບໍ່ຜ່ານການທົດລອງງານ</span>}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-red-50 p-4 rounded-xl border border-red-100">
+                                        <label className="font-bold text-red-700 text-sm block mb-2">
+                                            * ຖ້າຕ້ອງການປະຕິເສດ (Reject) ກະລຸນາໃສ່ເຫດຜົນເພື່ອໃຫ້ຜູ້ປະເມີນແກ້ໄຂ:
+                                        </label>
+                                        <textarea 
+                                            className="w-full p-3 rounded-lg border border-red-200 outline-none focus:border-red-500 text-sm"
+                                            rows="2"
+                                            placeholder="ພິມເຫດຜົນການປະຕິເສດ..."
+                                            value={rejectReason}
+                                            onChange={(e) => setRejectReason(e.target.value)}
+                                        ></textarea>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white p-4 border-t border-gray-200 flex justify-end gap-4">
+                                    <button 
+                                        onClick={() => handleAction('rejected')}
+                                        className="px-6 py-3 bg-red-100 text-red-700 hover:bg-red-200 font-bold rounded-xl transition-colors"
+                                    >
+                                        ❌ ປະຕິເສດ (Reject)
+                                    </button>
+                                    <button 
+                                        onClick={() => handleAction('approved')}
+                                        className="px-8 py-3 bg-emerald-600 text-white hover:bg-emerald-700 font-bold rounded-xl transition-colors shadow-lg"
+                                    >
+                                        ✅ ອະນຸມັດເອກະສານ (Approve)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ApproverDashboard />);
+    </script>
+</body>
+</html>

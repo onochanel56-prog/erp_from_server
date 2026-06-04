@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="lo">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KPI ประเมิน – MGR/CEO View – LTH ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap" rel="stylesheet"/>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+      tailwind.config = {
+        theme: { extend: {
+          fontFamily: { sans:['"Noto Sans Lao"','sans-serif'] },
+          colors: { emerald:{50:'#ecfdf5',100:'#d1fae5',500:'#10b981',600:'#059669',700:'#047857',900:'#064e3b'},
+                    teal:{50:'#f0fdfa',100:'#ccfbf1',600:'#0d9488',700:'#0f766e'} },
+        }},
+      };
+    </script>
+    <style>
+      body { font-family:'Noto Sans Lao',sans-serif; background-color:#f0fdf4; }
+      .input-field { width:100%; padding:6px; border:1px solid #d1fae5; border-radius:6px; outline:none; transition:all .2s; font-size:12px; }
+      .input-field:focus  { border-color:#10b981; box-shadow:0 0 0 2px rgba(16,185,129,.2); }
+      .input-field:disabled { background:#f3f4f6; cursor:not-allowed; color:#9ca3af; }
+      .textarea-field { width:100%; padding:8px; border:1px solid #d1fae5; border-radius:6px; outline:none; min-height:60px; font-size:12px; resize:vertical; transition:all .2s; }
+      .textarea-field:disabled { background:#f3f4f6; cursor:not-allowed; color:#9ca3af; }
+      table th { background-color:#059669; color:white; padding:8px; font-weight:600; border:1px solid #047857; font-size:11px; text-align:center; }
+      table td { border:1px solid #e5e7eb; padding:8px; vertical-align:top; background:white; font-size:12px; }
+      .loader-spinner { border:4px solid #f3f3f3; border-top:4px solid #10b981; border-radius:50%; width:30px; height:30px; animation:spin 1s linear infinite; }
+      @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+      @media print { body{background:white !important;} .no-print{display:none !important;} }
+    </style>
+  </head>
+  <body>
+    <div id="mgr-kpi-root"></div>
+    <script type="text/babel">
+
+const { useState, useEffect } = React;
+
+const savedUser = (() => {
+  try {
+    const u = JSON.parse(localStorage.getItem('lth_erp_user') || '{}');
+    return {
+      staffCode:  u.staffCode || u.staff_code || '',
+      name:       u.name || '',
+      role:       (u.role || u.roleId || '').toLowerCase(),
+      department: u.department || '',
+    };
+  } catch { return {}; }
+})();
+
+const getGradeInfo = (score) => {
+  if (score >= 95)    return { grade:'Excellent', color:'text-yellow-600', bg:'bg-yellow-50 border-yellow-300', icon:'🏆', label:'ດີເຍ່ຍ (Excellent)' };
+  if (score >= 88.35) return { grade:'Good',      color:'text-emerald-700', bg:'bg-emerald-50 border-emerald-300', icon:'✅', label:'ດີ (Good)'};
+  if (score >= 81.65) return { grade:'Fair',      color:'text-blue-700',    bg:'bg-blue-50 border-blue-300',       icon:'🔵', label:'ພໍໃຊ້ (Fair)' };
+  if (score >= 75)    return { grade:'Poor',      color:'text-orange-700',  bg:'bg-orange-50 border-orange-300',   icon:'⚠️', label:'ຄ່ອນຂ້າງແຍ່ (Poor)'};
+  return               { grade:'Fail',      color:'text-red-700',     bg:'bg-red-50 border-red-300',         icon:'❌', label:'ບໍ່ຜ່ານ (Fail)'};
+};
+
+const STATUS_MAP = {
+  draft:            '📝 ຮ່າງ',
+  pending_mgr:      '⏳ ລໍຖ້າ MGR',
+  pending_ceo:      '⏳ ລໍຖ້າ CEO',
+  mgr_evaluated:    '✅ MGR ປະເມີນແລ້ວ',
+  staff_ack_reject: '↩️ ພະນັກງານຂໍທົບທວນ',
+  completed:        '🎉 ສຳເລັດ',
+};
+
+// ─── Pending List Component ───────────────────────────────────
+const PendingListView = ({ evaluatorId, onSelect }) => {
+  const [list, setList] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!evaluatorId) { setLoading(false); return; }
+    fetch(`../api/api_get_kpi_evaluation.php?mode=pending&evaluator_id=${encodeURIComponent(evaluatorId)}`)
+      .then(r => r.json())
+      .then(d => { if (d.status==='success') setList(d.data||[]); })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [evaluatorId]);
+
+  if (loading) return <div className="flex justify-center p-8"><div className="loader-spinner"></div></div>;
+
+  if (!list.length) return (
+    <div className="bg-white rounded-2xl p-10 text-center shadow-sm border border-emerald-100">
+      <i data-lucide="inbox" className="w-12 h-12 text-gray-300 mx-auto mb-3"></i>
+      <p className="text-gray-500 font-semibold">ບໍ່ມີ KPI ທີ່ລໍຖ້າການປະເມີນ</p>
+    </div>
+  );
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-hidden">
+      <div className="bg-emerald-700 text-white px-5 py-3 font-bold text-sm flex items-center gap-2">
+        <i data-lucide="list-todo" className="w-4 h-4"></i>
+        KPI ທີ່ລໍຖ້າການປະເມີນ ({list.length} ລາຍການ)
+      </div>
+      <div className="divide-y divide-gray-100">
+        {list.map(ev => (
+          <div key={ev.id} className="flex items-center justify-between p-4 hover:bg-emerald-50/50 transition cursor-pointer"
+            onClick={() => onSelect(ev.id)}>
+            <div>
+              <div className="font-semibold text-gray-800">{ev.emp_name}</div>
+              <div className="text-xs text-gray-500">
+                {ev.emp_id} · {ev.eval_year} · {ev.eval_round === '1st_half' ? '1st Half' : '2nd Half'}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`text-xs px-2 py-1 rounded-full font-semibold ${
+                ev.status === 'staff_ack_reject' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'
+              }`}>{STATUS_MAP[ev.status] || ev.status}</span>
+              <i data-lucide="chevron-right" className="w-4 h-4 text-gray-400"></i>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ─── MGR Evaluation Form ──────────────────────────────────────
+const MGREvalForm = ({ evalId, onBack }) => {
+  const [evalData,  setEvalData]  = useState(null);
+  const [part1_1,   setPart1_1]   = useState([]);
+  const [part1_2,   setPart1_2]   = useState([]);
+  const [part1_3,   setPart1_3]   = useState([]);
+  const [part2,     setPart2]     = useState([]);
+  const [mgrComment,setMgrComment]= useState('');
+  const [isSaving,  setIsSaving]  = useState(false);
+  const [loading,   setLoading]   = useState(true);
+  const [toast,     setToast]     = useState(null);
+
+  useEffect(() => { if (window.lucide) lucide.createIcons(); });
+
+  const showToast = (msg, type='success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  useEffect(() => {
+    if (!evalId) return;
+    setLoading(true);
+    fetch(`../api/api_get_kpi_evaluation.php?eval_id=${evalId}`)
+      .then(r => r.json())
+      .then(res => {
+        if (res.status === 'success' && res.data) {
+          const ev = res.data;
+          setEvalData(ev);
+          setMgrComment(ev.mgr_comment || '');
+
+          const toRow = d => ({
+            id: d.id?.toString() || Math.random().toString(36).slice(2),
+            title:          d.title || '',
+            expectedResult: d.expected_result || '',
+            expectLevel:    d.expect_level || '',
+            actualLevel:    d.actual_level ?? '',
+            maxScore:       d.max_score || 0,
+            actualScore:    d.actual_score || 0,
+          });
+
+          if (ev.items) {
+            setPart1_1((ev.items['1.1']||[]).map(toRow));
+            setPart1_2((ev.items['1.2']||[]).map(toRow));
+            setPart1_3((ev.items['1.3']||[]).map(toRow));
+            setPart2  ((ev.items['2']  ||[]).map(toRow));
+          }
+        }
+      }).catch(console.error).finally(() => setLoading(false));
+  }, [evalId]);
+
+  const calcActualScore = (item, newActLvl) => {
+    const exp = parseFloat(item.expectLevel) || 0;
+    const act = parseFloat(newActLvl) || 0;
+    const max = parseFloat(item.maxScore) || 0;
+    if (max <= 0) return 0;
+    let pct = 0;
+    if (exp === 5)   { if(act>=5)pct=100; else if(act===4)pct=70; else pct=0; }
+    else if (exp>0)  { const d=exp-act; if(d<0)pct=100; else if(d===0)pct=90; else if(d===1)pct=70; else pct=0; }
+    return parseFloat(((pct/100)*max).toFixed(1));
+  };
+
+  const updateP1 = (setter) => (id, field, val) =>
+    setter(prev => prev.map(r => r.id===id ? {...r, [field]:val} : r));
+
+  const updateP2 = (id, field, val) =>
+    setPart2(prev => prev.map(r => r.id===id ? {...r, [field]:val} : r));
+
+  const allPart1 = [...part1_1, ...part1_2, ...part1_3];
+  const p1Max    = allPart1.reduce((s,r) => s+(parseFloat(r.maxScore)||0),0);
+  const p1Actual = allPart1.reduce((s,r) => s+(parseFloat(r.actualScore)||0),0);
+  const p2Max    = part2.reduce(   (s,r) => s+(parseFloat(r.maxScore)||0),0);
+  const p2Actual = part2.reduce(   (s,r) => s+(parseFloat(r.actualScore)||0),0);
+
+  const compW = parseFloat(evalData?.comp_weight)||0.40;
+  const objW  = parseFloat(evalData?.obj_weight)||0.60;
+  const comp100 = p1Max>0 ? (p1Actual/p1Max)*100 : 0;
+  const obj100  = p2Max>0 ? (p2Actual/p2Max)*100 : 0;
+  const total   = (comp100*compW) + (obj100*objW);
+  const gi      = getGradeInfo(total);
+
+  const isFinalLocked = evalData?.status === 'completed';
+
+  const handleMgrSubmit = async () => {
+    setIsSaving(true);
+    const buildItems = (arr) => arr.map(r => ({
+      title:r.title, expected_result:r.expectedResult,
+      expect_level:r.expectLevel, actual_level:r.actualLevel,
+      max_score:parseFloat(r.maxScore)||0, actual_score:parseFloat(r.actualScore)||0,
+    }));
+
+    const payload = {
+      eval_id:     evalId,
+      emp_id:      evalData.emp_id,
+      emp_name:    evalData.emp_name,
+      evaluator_id:  savedUser.staffCode || 'CEO',
+      evaluator_name:savedUser.name || 'CEO',
+      position:    evalData.position,
+      department:  evalData.department,
+      branch:      evalData.branch,
+      eval_year:   evalData.eval_year,
+      eval_round:  evalData.eval_round,
+      p1_max: p1Max, p1_actual: p1Actual,
+      p2_max: p2Max, p2_actual: p2Actual,
+      mgr_comment: mgrComment,
+      status:      'mgr_evaluated',
+      actor_id:    savedUser.staffCode,
+      actor_name:  savedUser.name,
+      items: {
+        '1.1': buildItems(part1_1),
+        '1.2': buildItems(part1_2),
+        '1.3': buildItems(part1_3),
+        '2':   buildItems(part2),
+      },
+    };
+
+    try {
+      const res  = await fetch('../api/api_submit_kpi_evaluation.php', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.status === 'success') {
+        showToast('✅ ສົ່ງຜົນການປະເມີນ KPI ສຳເລັດ!');
+        setEvalData(prev => ({ ...prev, status:'mgr_evaluated' }));
+      } else {
+        showToast(data.message || 'ເກີດຂໍ້ຜິດພາດ', 'error');
+      }
+    } catch(e) {
+      showToast('Network error: ' + e.message, 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (loading) return <div className="flex justify-center p-8"><div className="loader-spinner"></div></div>;
+  if (!evalData) return <div className="text-center p-8 text-red-500">ບໍ່ພົບຂໍ້ມູນ KPI</div>;
+
+  return (
+    <div className="space-y-5">
+      {toast && (
+        <div className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-xl shadow-2xl font-bold text-sm text-white no-print ${toast.type==='error'?'bg-red-600':'bg-emerald-600'}`}>
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Back button */}
+      <button onClick={onBack} className="no-print flex items-center gap-2 text-sm text-emerald-700 hover:text-emerald-900 font-semibold">
+        <i data-lucide="arrow-left" className="w-4 h-4"></i>ກັບຄືນລາຍການ
+      </button>
+
+      {/* Employee Info Card */}
+      <div className="bg-white rounded-2xl shadow-sm border border-emerald-100 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-black text-emerald-800">{evalData.emp_name}</h2>
+            <p className="text-sm text-gray-500">{evalData.emp_id} · {evalData.position} · {evalData.department}</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              <span className="bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full font-bold">
+                📅 {evalData.eval_year} – {evalData.eval_round === '1st_half' ? '1st Half' : '2nd Half'}
+              </span>
+              <span className={`px-2 py-1 rounded-full font-bold ${
+                evalData.status === 'staff_ack_reject' ? 'bg-orange-100 text-orange-700' :
+                evalData.status === 'completed'        ? 'bg-emerald-100 text-emerald-800' :
+                'bg-blue-100 text-blue-700'
+              }`}>{STATUS_MAP[evalData.status]||evalData.status}</span>
+            </div>
+          </div>
+          {/* Live Score Preview */}
+          <div className={`border rounded-xl px-4 py-3 text-center min-w-[120px] ${gi.bg}`}>
+            <div className="text-xs text-gray-500 mb-1">Total Score</div>
+            <div className={`text-3xl font-black ${gi.color}`}>{total.toFixed(2)}%</div>
+            <div className={`text-sm font-bold ${gi.color}`}>{gi.icon} {gi.grade}</div>
+          </div>
+        </div>
+        {evalData.emp_comment && (
+          <div className="mt-3 bg-gray-50 rounded-xl p-3 text-sm border border-gray-100">
+            <span className="font-semibold text-gray-600">ຄຳຄິດເຫັນພະນັກງານ:</span>
+            <p className="mt-1 text-gray-700">{evalData.emp_comment}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Part 1 – Competency (MGR scores) */}
+      {[
+        { label:'1.1 Core Competency',          data:part1_1, setter:setPart1_1 },
+        { label:'1.2 Functional Competency',     data:part1_2, setter:setPart1_2 },
+        { label:'1.3 Leadership / Managerial',   data:part1_3, setter:setPart1_3 },
+      ].filter(s => s.data.length > 0).map(sec => (
+        <div key={sec.label} className="bg-white rounded-2xl shadow-sm border border-emerald-100 p-5">
+          <h3 className="font-bold text-emerald-700 mb-3 flex items-center gap-2">
+            <i data-lucide="brain" className="w-4 h-4"></i>{sec.label}
+          </h3>
+          <div className="overflow-x-auto rounded-lg border border-emerald-100">
+            <table className="w-full text-xs">
+              <thead>
+                <tr>
+                  <th className="w-6">#</th>
+                  <th className="text-left">ຫົວຂໍ້</th>
+                  <th className="text-left">ຜົນລັບທີ່ຄາດ</th>
+                  <th className="w-20">ລະດັບຄາດ</th>
+                  <th className="w-20">ຄະແນນເຕັມ</th>
+                  <th className="w-20 bg-teal-700">ລະດັບຈິງ<br/>(MGR)</th>
+                  <th className="w-20 bg-teal-700">ຄະແນນ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sec.data.map((item, idx) => (
+                  <tr key={item.id} className="hover:bg-teal-50/30">
+                    <td className="text-center text-gray-500">{idx+1}</td>
+                    <td className="font-semibold text-gray-700">{item.title}</td>
+                    <td className="text-gray-500 text-xs">{item.expectedResult}</td>
+                    <td className="text-center font-bold text-emerald-700">{item.expectLevel||'-'}</td>
+                    <td className="text-center">{parseFloat(item.maxScore).toFixed(1)}</td>
+                    <td className="bg-teal-50">
+                      <select className="input-field bg-teal-50"
+                        value={item.actualLevel ?? ''}
+                        disabled={isFinalLocked}
+                        onChange={e => {
+                          const v = e.target.value;
+                          const score = calcActualScore(item, v);
+                          sec.setter(prev => prev.map(r => r.id===item.id
+                            ? {...r, actualLevel:v, actualScore:score} : r));
+                        }}>
+                        <option value="">-</option>
+                        {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    </td>
+                    <td className="bg-teal-50 text-center font-black text-teal-700">
+                      {parseFloat(item.actualScore).toFixed(1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-emerald-50 font-bold">
+                  <td colSpan={4} className="text-right pr-2 text-emerald-800">ລວມ</td>
+                  <td className="text-center text-emerald-800">{sec.data.reduce((s,r)=>s+(parseFloat(r.maxScore)||0),0).toFixed(1)}</td>
+                  <td></td>
+                  <td className="text-center text-teal-800">{sec.data.reduce((s,r)=>s+(parseFloat(r.actualScore)||0),0).toFixed(1)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      ))}
+
+      {/* Part 2 – Objectives (MGR scores) */}
+      {part2.length > 0 && (
+        <div className="bg-white rounded-2xl shadow-sm border border-teal-100 p-5">
+          <h3 className="font-bold text-teal-700 mb-3 flex items-center gap-2">
+            <i data-lucide="list-checks" className="w-4 h-4"></i>
+            Part 2 – Objectives / KPIs
+            <span className="text-xs font-normal text-gray-400">({(objW*100).toFixed(0)}%)</span>
+          </h3>
+          <div className="overflow-x-auto rounded-lg border border-teal-100">
+            <table className="w-full text-xs">
+              <thead>
+                <tr>
+                  <th className="w-6">#</th>
+                  <th className="text-left">ຫົວຂໍ້ Objective / KPI</th>
+                  <th className="text-left">ຕົວວັດ</th>
+                  <th className="w-24">ຄະແນນເຕັມ</th>
+                  <th className="w-24 bg-teal-700">ຄະແນນ<br/>ທີ່ໄດ້ (MGR)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {part2.map((item, idx) => (
+                  <tr key={item.id} className="hover:bg-teal-50/30">
+                    <td className="text-center text-gray-500">{idx+1}</td>
+                    <td className="font-semibold text-gray-700">{item.title}</td>
+                    <td className="text-gray-500 text-xs">{item.expectedResult}</td>
+                    <td className="text-center">{parseFloat(item.maxScore).toFixed(1)}</td>
+                    <td className="bg-teal-50">
+                      <input type="number" className="input-field bg-teal-50 text-center font-bold"
+                        value={item.actualScore} disabled={isFinalLocked}
+                        min={0} max={parseFloat(item.maxScore)||9999}
+                        onChange={e => {
+                          const v = Math.min(parseFloat(e.target.value)||0, parseFloat(item.maxScore)||9999);
+                          updateP2(item.id,'actualScore',v);
+                        }}/>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-teal-50 font-bold">
+                  <td colSpan={3} className="text-right pr-2 text-teal-800">ລວມ</td>
+                  <td className="text-center text-teal-800">{p2Max.toFixed(1)}</td>
+                  <td className="text-center text-teal-800">{p2Actual.toFixed(1)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Score Summary */}
+      <div className="bg-white rounded-2xl shadow-sm border border-emerald-100 p-5">
+        <h3 className="font-bold text-emerald-800 mb-3 flex items-center gap-2">
+          <i data-lucide="bar-chart-3" className="w-5 h-5"></i>ສະຫຼຸບຄະແນນ Final
+        </h3>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          <div className="bg-emerald-50 rounded-xl p-3 text-center border border-emerald-100">
+            <div className="text-xs text-gray-500 mb-1">Competency ({(compW*100).toFixed(0)}%)</div>
+            <div className="text-2xl font-black text-emerald-700">{comp100.toFixed(1)}<span className="text-sm font-normal">/100</span></div>
+          </div>
+          <div className="bg-teal-50 rounded-xl p-3 text-center border border-teal-100">
+            <div className="text-xs text-gray-500 mb-1">Objectives ({(objW*100).toFixed(0)}%)</div>
+            <div className="text-2xl font-black text-teal-700">{obj100.toFixed(1)}<span className="text-sm font-normal">/100</span></div>
+          </div>
+          <div className="col-span-2 rounded-xl p-3 text-center border bg-white shadow-sm">
+            <div className="text-xs text-gray-500 mb-1">Total Score</div>
+            <div className={`text-3xl font-black ${gi.color}`}>{total.toFixed(2)}%</div>
+            <span className={`text-sm font-bold px-2 py-0.5 rounded-full border ${gi.bg} ${gi.color}`}>{gi.icon} {gi.label}</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-5 gap-1 text-center text-xs">
+          {[
+            {l:'Excellent',r:'≥95%',c:'bg-yellow-100 text-yellow-700'},
+            {l:'Good',     r:'88.35%+',c:'bg-emerald-100 text-emerald-700'},
+            {l:'Fair',     r:'81.65%+',c:'bg-blue-100 text-blue-700'},
+            {l:'Poor',     r:'75%+',   c:'bg-orange-100 text-orange-700'},
+            {l:'Fail',     r:'<75%',   c:'bg-red-100 text-red-700'},
+          ].map(g => (
+            <div key={g.l} className={`rounded-lg p-1.5 border ${g.c} ${gi.grade===g.l?'ring-2 ring-offset-1 ring-current font-bold':''}`}>
+              <div className="font-semibold">{g.l}</div><div className="opacity-80">{g.r}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* MGR Comment */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+        <h3 className="font-bold text-gray-700 mb-2 flex items-center gap-2">
+          <i data-lucide="message-square-plus" className="w-5 h-5"></i>
+          ຄຳຄິດເຫັນ / ຄຳແນະນຳ MGR/CEO (ໃສ່ ຫຼື ບໍ່ໃສ່ກໍໄດ້)
+        </h3>
+        <textarea className="textarea-field" rows={3}
+          value={mgrComment}
+          disabled={isFinalLocked}
+          onChange={e => setMgrComment(e.target.value)}
+          placeholder="ຄຳຄິດເຫັນ ຫຼື ຄຳແນະນຳຈາກ MGR/CEO..."/>
+      </div>
+
+      {/* Submit Button */}
+      {!isFinalLocked && !['mgr_evaluated'].includes(evalData.status) && (
+        <div className="no-print bg-white rounded-2xl border border-teal-200 p-5 shadow-md">
+          <p className="text-sm text-gray-600 mb-3">
+            ຕິດຕາມການໃຫ້ຄະແນນ Part 1 ແລະ Part 2 ສຳເລັດ ກ່ອນກົດ Submit
+          </p>
+          <button onClick={handleMgrSubmit} disabled={isSaving}
+            className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3 rounded-xl font-black text-base shadow-lg transition-all flex items-center justify-center gap-2">
+            <i data-lucide="send" className="w-5 h-5"></i>
+            {isSaving ? 'ກຳລັງ Submit...' : `Submit ການປະເມີນ – ສົ່ງໃຫ້ ${evalData.emp_name} ຮັບຊາບ`}
+          </button>
+        </div>
+      )}
+
+      {['mgr_evaluated','completed'].includes(evalData.status) && (
+        <div className="bg-teal-600 text-white rounded-2xl p-5 shadow-xl">
+          <div className="flex items-center gap-3">
+            <i data-lucide="check-circle-2" className="w-7 h-7"></i>
+            <div>
+              <div className="font-black text-lg">ສົ່ງຜົນການປະເມີນສຳເລັດ</div>
+              <div className="text-teal-100 text-sm">ກຳລັງລໍຖ້າ {evalData.emp_name} ຮັບຊາບ</div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Main MGR App ──────────────────────────────────────────────
+const MGRKPIApp = () => {
+  const [selectedEvalId, setSelectedEvalId] = useState(null);
+  const role = savedUser.role || '';
+  const isAuthorized = role === 'management' || role === 'mgr' || role.includes('mgr');
+
+  useEffect(() => { if (window.lucide) lucide.createIcons(); });
+
+  // Check URL params for direct eval link
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const eid = p.get('eval_id');
+    if (eid) setSelectedEvalId(parseInt(eid));
+  }, []);
+
+  if (!isAuthorized) {
+    return (
+      <div className="max-w-md mx-auto mt-20 p-8 bg-white rounded-2xl shadow-xl text-center border border-red-100">
+        <i data-lucide="shield-x" className="w-12 h-12 text-red-400 mx-auto mb-3"></i>
+        <h2 className="text-xl font-bold text-red-600 mb-2">ທ່ານບໍ່ມີສິດເຂົ້າຫຼ້ານີ້</h2>
+        <p className="text-gray-500 text-sm">ໜ້ານີ້ສຳລັບ Manager / Management ເທົ່ານັ້ນ</p>
+      </div>
+    );
+  }
+
+  const evaluatorId = savedUser.staffCode || savedUser.role === 'management' ? 'CEO' : savedUser.staffCode;
+
+  return (
+    <div className="max-w-5xl mx-auto p-4 space-y-5">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-teal-700 to-emerald-600 rounded-2xl shadow-xl p-5 text-white no-print">
+        <div className="flex items-center gap-3">
+          <div className="bg-white/20 p-3 rounded-xl">
+            <i data-lucide="clipboard-check" className="w-7 h-7"></i>
+          </div>
+          <div>
+            <h1 className="text-xl font-black">Personal KPI – ໜ້າ MGR ປະເມີນ</h1>
+            <p className="text-teal-100 text-sm">{savedUser.name} · {savedUser.role?.toUpperCase()}</p>
+          </div>
+        </div>
+      </div>
+
+      {selectedEvalId ? (
+        <MGREvalForm evalId={selectedEvalId} onBack={() => setSelectedEvalId(null)}/>
+      ) : (
+        <PendingListView
+          evaluatorId={savedUser.role === 'management' ? 'CEO' : savedUser.staffCode}
+          onSelect={id => setSelectedEvalId(id)}/>
+      )}
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('mgr-kpi-root')).render(<MGRKPIApp/>);
+    </script>
+  </body>
+</html>

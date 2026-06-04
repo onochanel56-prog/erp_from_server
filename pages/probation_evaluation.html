@@ -1,0 +1,2477 @@
+<!doctype html>
+<html lang="lo">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Probation Evaluation - LTH ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['"Noto Sans Lao"', "sans-serif"] },
+            colors: {
+              emerald: {
+                50: "#ecfdf5",
+                100: "#d1fae5",
+                500: "#10b981",
+                600: "#059669",
+                700: "#047857",
+                900: "#064e3b",
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: "Noto Sans Lao", sans-serif;
+        background-color: #f9fafb;
+      }
+      .input-field {
+        width: 100%;
+        padding: 6px;
+        border: 1px solid #d1fae5;
+        border-radius: 6px;
+        outline: none;
+        transition: all 0.2s;
+        font-size: 12px;
+      }
+      .input-field:focus {
+        border-color: #10b981;
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+      }
+      .input-field:disabled {
+        background-color: #f3f4f6;
+        cursor: not-allowed;
+        color: #9ca3af;
+      }
+      .textarea-field {
+        width: 100%;
+        padding: 8px;
+        border: 1px solid #d1fae5;
+        border-radius: 6px;
+        outline: none;
+        min-height: 60px;
+        font-size: 12px;
+        resize: vertical;
+        transition: all 0.2s;
+      }
+      .textarea-field:focus {
+        border-color: #10b981;
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+      }
+      .textarea-field:disabled {
+        background-color: #f3f4f6;
+        cursor: not-allowed;
+        color: #9ca3af;
+      }
+      .tracking-box {
+        background: #ffffff;
+        padding: 8px;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+      table th {
+        background-color: #059669;
+        color: white;
+        padding: 8px;
+        font-weight: 600;
+        border: 1px solid #047857;
+        font-size: 11px;
+        text-align: center;
+      }
+      table td {
+        border: 1px solid #e5e7eb;
+        padding: 8px;
+        vertical-align: top;
+        background: white;
+        font-size: 12px;
+      }
+      .loader-spinner {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #10b981;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* ================= 🌟 ຕັ້ງຄ່າໜ້າຕາສຳລັບການປຣິ້ນ (Print) 🌟 ================= */
+      @media print {
+        body {
+          background-color: white !important;
+          font-size: 10px !important;
+        }
+        .no-print {
+          display: none !important;
+        }
+        .shadow-sm,
+        .shadow-xl,
+        .shadow-2xl,
+        .shadow-md,
+        .shadow-lg {
+          box-shadow: none !important;
+        }
+        .bg-white,
+        .bg-gray-50,
+        .bg-emerald-50 {
+          background-color: transparent !important;
+        }
+        textarea,
+        input {
+          border: none !important;
+          background: transparent !important;
+          resize: none !important;
+          overflow: visible !important;
+        }
+        table th {
+          background-color: #f3f4f6 !important;
+          color: #111827 !important;
+          border: 1px solid #d1d5db !important;
+        }
+        table td {
+          border: 1px solid #d1d5db !important;
+        }
+        @page {
+          size: A4 portrait;
+          margin: 10mm;
+        }
+        .max-w-\[1600px\] {
+          max-w: 100% !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="text-gray-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      const createRow = (title = "", expect = "", max = "") => ({
+        id: Date.now() + Math.random(),
+        title: title,
+        expect: expect, // ປ່ຽນເປັນຄ່າວ່າງ
+        maxScore: max, // ປ່ຽນເປັນຄ່າວ່າງ
+        t30: { status: "", comment: "", score: "", actualScore: 0 },
+        t60: { status: "", comment: "", score: "", actualScore: 0 },
+        t90: { status: "", comment: "", score: "", actualScore: 0 },
+        expectedResult: "",
+      });
+
+      const TrackingCell = ({
+        item,
+        period,
+        setter,
+        data,
+        partKey,
+        updateRow,
+        isLocked,
+      }) => (
+        <div
+          className={`tracking-box transition-colors ${isLocked ? "bg-gray-100 opacity-60 cursor-not-allowed" : "hover:border-emerald-300"}`}
+        >
+          <div className="flex gap-2 justify-center mb-2 font-bold text-[10px]">
+            <label
+              className={`flex items-center gap-1 ${isLocked ? "cursor-not-allowed text-gray-500" : "cursor-pointer text-emerald-600 hover:text-emerald-800"}`}
+            >
+              <input
+                type="radio"
+                name={`trk_${period}_${item.id}`}
+                value="On track"
+                checked={item[period].status === "On track"}
+                disabled={isLocked}
+                onChange={(e) =>
+                  updateRow(
+                    setter,
+                    data,
+                    item.id,
+                    period,
+                    e.target.value,
+                    "status",
+                    partKey,
+                  )
+                }
+                className="accent-emerald-600 w-3 h-3"
+              />{" "}
+              On track
+            </label>
+            <label
+              className={`flex items-center gap-1 ${isLocked ? "cursor-not-allowed text-gray-500" : "cursor-pointer text-red-500 hover:text-red-700"}`}
+            >
+              <input
+                type="radio"
+                name={`trk_${period}_${item.id}`}
+                value="Off track"
+                checked={item[period].status === "Off track"}
+                disabled={isLocked}
+                onChange={(e) =>
+                  updateRow(
+                    setter,
+                    data,
+                    item.id,
+                    period,
+                    e.target.value,
+                    "status",
+                    partKey,
+                  )
+                }
+                className="accent-red-500 w-3 h-3"
+              />{" "}
+              Off track
+            </label>
+          </div>
+          <textarea
+            className="textarea-field bg-gray-50 focus:bg-white"
+            placeholder={`ຄຳເຫັນ...`}
+            value={item[period].comment}
+            disabled={isLocked}
+            onChange={(e) =>
+              updateRow(
+                setter,
+                data,
+                item.id,
+                period,
+                e.target.value,
+                "comment",
+                partKey,
+              )
+            }
+          />
+        </div>
+      );
+
+      const Part1Table = ({
+        title,
+        data,
+        setter,
+        partKey,
+        updateRow,
+        criteriaTitle,
+        locks,
+        isDropdownOptions,
+        noAdd,
+        fromDB,
+      }) => (
+        <div className="mb-8 overflow-hidden rounded-xl shadow-sm border border-emerald-100">
+          <div className="flex justify-between items-center bg-emerald-600 text-white p-3">
+            <h3 className="font-bold text-lg text-left">{title}</h3>
+            {!locks.isPlanLocked && !noAdd && (
+              <button
+                onClick={() => setter([...data, createRow("", 4, "")])}
+                className="no-print bg-white text-emerald-600 px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-emerald-50 shadow-sm transition-colors"
+              >
+                + ເພີ່ມແຖວ
+              </button>
+            )}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  <th width="14%" className="text-left">
+                    ຫົວຂໍ້ປະເມີນ (Free Text)
+                  </th>
+                  <th width="15%">ເກນການໃຫ້ຄະແນນ</th>
+                  <th width="4%">
+                    Exp
+                    <br />
+                    Lvl
+                  </th>
+                  <th width="4%">Wight</th>
+                  <th width="11%">30 Days Track</th>
+                  <th width="4%">
+                    Lvl
+                    <br />
+                    30
+                  </th>
+                  <th width="4%">
+                    Act
+                    <br />
+                    30
+                  </th>
+                  <th width="11%">60 Days Track</th>
+                  <th width="4%">
+                    Lvl
+                    <br />
+                    60
+                  </th>
+                  <th width="4%">
+                    Act
+                    <br />
+                    60
+                  </th>
+                  <th width="11%">90 Days Track</th>
+                  <th width="4%">
+                    Lvl
+                    <br />
+                    90
+                  </th>
+                  <th width="4%">
+                    Act
+                    <br />
+                    90
+                  </th>
+                  {!locks.isPlanLocked && (
+                    <th width="3%" className="no-print">
+                      ລົບ
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((item) => (
+                  <tr key={item.id} className="hover:bg-emerald-50/30">
+                    <td>
+                      {fromDB ? (
+                        <div className="font-bold text-emerald-900 px-1 py-1 text-sm leading-tight">{item.title}</div>
+                      ) : isDropdownOptions ? (
+                        <select
+                          className="textarea-field font-bold text-emerald-900 focus:min-h-[60px] bg-emerald-50"
+                          value={item.title}
+                          disabled={locks.isPlanLocked}
+                          onChange={(e) => updateRow(setter, data, item.id, "title", e.target.value, null, partKey)}
+                        >
+                          <option value="">-- ເລືອກຫົວຂໍ້ປະເມີນ --</option>
+                          {isDropdownOptions.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <textarea
+                          className="textarea-field font-bold text-emerald-900"
+                          value={item.title}
+                          disabled={locks.isPlanLocked}
+                          onChange={(e) => updateRow(setter, data, item.id, "title", e.target.value, null, partKey)}
+                          placeholder="ພິມຫົວຂໍ້..."
+                        />
+                      )}
+
+                      <textarea
+                        className="textarea-field mt-2 bg-gray-50 text-[10px] text-gray-600 leading-relaxed font-normal min-h-[100px]"
+                        value={item.expectedResult}
+                        disabled={locks.isPlanLocked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "expectedResult",
+                            e.target.value,
+                            null,
+                            partKey,
+                          )
+                        }
+                        placeholder="ຄຳອະທິບາຍຍ່ອຍ (Level 1, Level 2...)"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <div className="bg-emerald-50/60 p-2 rounded-lg border border-emerald-100 text-[9px] text-gray-700 leading-tight">
+                        <div className="font-bold text-emerald-900 mb-1">
+                          {criteriaTitle}
+                        </div>
+                        <div className="mt-1 border-t border-emerald-200/60 pt-1 text-gray-600">
+                          <div className="text-emerald-700 font-bold mb-0.5">
+                            Req 1-4:
+                          </div>
+                          Exceed ={" "}
+                          <span className="font-bold text-emerald-600">
+                            100%
+                          </span>
+                          , Meet ={" "}
+                          <span className="font-bold text-blue-600">90%</span>
+                          <br />
+                          Below 1 ={" "}
+                          <span className="font-bold text-orange-500">70%</span>
+                          , Below 2 ={" "}
+                          <span className="font-bold text-red-600">0%</span>
+                          <div className="text-emerald-700 font-bold mt-1 mb-0.5">
+                            Req 5:
+                          </div>
+                          Meet ={" "}
+                          <span className="font-bold text-emerald-600">
+                            100%
+                          </span>
+                          , Below 1 ={" "}
+                          <span className="font-bold text-orange-500">70%</span>
+                          <br />
+                          Below 2 ={" "}
+                          <span className="font-bold text-red-600">0%</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center font-bold"
+                        value={item.expect}
+                        disabled={locks.isExpMaxLocked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "expect",
+                            e.target.value,
+                            null,
+                            partKey,
+                          )
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center bg-yellow-50 font-bold px-1"
+                        value={item.maxScore}
+                        disabled={locks.isExpMaxLocked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "maxScore",
+                            e.target.value,
+                            null,
+                            partKey,
+                          )
+                        }
+                      />
+                    </td>
+
+                    <td>
+                      <TrackingCell
+                        item={item}
+                        period="t30"
+                        setter={setter}
+                        data={data}
+                        partKey={partKey}
+                        updateRow={updateRow}
+                        isLocked={locks.isT30Locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center font-bold text-amber-700 bg-amber-50 px-1"
+                        value={item.t30.score}
+                        disabled={locks.isT30Locked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "t30",
+                            e.target.value,
+                            "score",
+                            partKey,
+                          )
+                        }
+                        placeholder="Lvl"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center text-emerald-700 bg-emerald-50 font-bold px-1"
+                        value={item.t30.actualScore}
+                        disabled={true}
+                      />
+                    </td>
+
+                    <td>
+                      <TrackingCell
+                        item={item}
+                        period="t60"
+                        setter={setter}
+                        data={data}
+                        partKey={partKey}
+                        updateRow={updateRow}
+                        isLocked={locks.isT60Locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center font-bold text-amber-700 bg-amber-50 px-1"
+                        value={item.t60.score}
+                        disabled={locks.isT60Locked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "t60",
+                            e.target.value,
+                            "score",
+                            partKey,
+                          )
+                        }
+                        placeholder="Lvl"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center text-emerald-700 bg-emerald-50 font-bold px-1"
+                        value={item.t60.actualScore}
+                        disabled={true}
+                      />
+                    </td>
+
+                    <td>
+                      <TrackingCell
+                        item={item}
+                        period="t90"
+                        setter={setter}
+                        data={data}
+                        partKey={partKey}
+                        updateRow={updateRow}
+                        isLocked={locks.isT90Locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center font-bold text-blue-600 bg-blue-50 px-1"
+                        value={item.t90.score}
+                        disabled={locks.isT90Locked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "t90",
+                            e.target.value,
+                            "score",
+                            partKey,
+                          )
+                        }
+                        placeholder="Lvl"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center text-emerald-800 bg-emerald-100 border border-emerald-400 font-bold px-1"
+                        value={item.t90.actualScore}
+                        disabled={true}
+                      />
+                    </td>
+
+                    {!locks.isPlanLocked && (
+                      <td className="text-center">
+                        <button
+                          onClick={() =>
+                            setter(data.filter((i) => i.id !== item.id))
+                          }
+                          className="text-red-500 font-bold hover:bg-red-100 px-2 py-1 rounded-lg"
+                        >
+                          X
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+
+      const Part2Table = ({
+        title,
+        data,
+        setter,
+        partKey,
+        updateRow,
+        titleHeader,
+        locks,
+        deptObjectives,
+      }) => (
+        <div className="mb-8 overflow-hidden rounded-xl shadow-sm border border-emerald-100">
+          <div className="flex justify-between items-center bg-emerald-600 text-white p-3">
+            <h3 className="font-bold text-lg text-left">{title}</h3>
+            {!locks.isPlanLocked && (
+              <button
+                onClick={() => setter([...data, createRow("", "", "")])}
+                className="no-print bg-white text-emerald-600 px-3 py-1.5 rounded-lg text-sm font-bold hover:bg-emerald-50 shadow-sm transition-colors"
+              >
+                + ເພີ່ມແຖວ
+              </button>
+            )}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  <th width="15%" className="text-left">
+                    {titleHeader}
+                  </th>
+                  <th width="14%">ผลงานที่คาดหวัง</th>
+                  <th width="5%">Wight</th>
+                  <th width="11%">30 Days Track</th>
+                  <th width="5%">Act.Sc 30</th>
+                  <th width="11%">60 Days Track</th>
+                  <th width="5%">Act.Sc 60</th>
+                  <th width="11%">90 Days Track</th>
+                  <th width="5%">Act.Sc 90</th>
+                  {!locks.isPlanLocked && <th width="3%">ລົບ</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((item) => (
+                  <tr key={item.id} className="hover:bg-emerald-50/30">
+                    <td>
+                      {item.fromDB ? (
+                        /* DB objective — locked title */
+                        <div className="font-bold text-emerald-900 px-2 py-1.5 text-sm leading-tight flex items-start gap-1.5">
+                          <span className="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-bold flex-shrink-0 mt-0.5">DB</span>
+                          <span>{item.title}</span>
+                        </div>
+                      ) : item.title === "" && deptObjectives && deptObjectives.length > 0 && !locks.isPlanLocked ? (
+                        /* New empty row + objectives available → show dropdown */
+                        (() => {
+                          /* ชื่อที่ถูกเลือกไปแล้วในแถวอื่น */
+                          const usedTitles = new Set(
+                            data
+                              .filter((r) => r.id !== item.id && r.fromDB && r.title)
+                              .map((r) => r.title)
+                          );
+                          const available = deptObjectives.filter((o) => !usedTitles.has(o.title));
+                          return (
+                            <select
+                              defaultValue=""
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === "__free__") {
+                                  updateRow(setter, data, item.id, "title", " ", null, partKey);
+                                } else if (val) {
+                                  const obj = deptObjectives.find((o) => o.title === val);
+                                  if (obj) {
+                                    const updated = data.map((r) =>
+                                      r.id === item.id
+                                        ? { ...r, title: obj.title, expectedResult: obj.description || "", fromDB: true }
+                                        : r
+                                    );
+                                    setter(updated);
+                                  }
+                                }
+                              }}
+                              className="w-full text-sm border border-emerald-300 rounded-xl px-2 py-2 bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                            >
+                              <option value="">📋 ເລືອກ Objective ຈາກ Template...</option>
+                              {available.length === 0
+                                ? <option disabled value="">— ເລືອກຄົບທຸກຂໍ້ແລ້ວ —</option>
+                                : available.map((obj, i) => (
+                                    <option key={i} value={obj.title}>{obj.title}</option>
+                                  ))
+                              }
+                              <option value="__free__">✏️ ກຮອກເອງ (Custom)</option>
+                            </select>
+                          );
+                        })()
+                      ) : (
+                        /* Free text */
+                        <textarea
+                          className="textarea-field font-bold text-emerald-900"
+                          value={item.title.trim() === "" ? "" : item.title}
+                          disabled={locks.isPlanLocked}
+                          onChange={(e) => updateRow(setter, data, item.id, "title", e.target.value, null, partKey)}
+                          placeholder="ລະບຸຫົວຂໍ້..."
+                        />
+                      )}
+                    </td>
+                    <td>
+                      <textarea
+                        className="textarea-field bg-yellow-50 text-xs"
+                        value={item.expectedResult}
+                        disabled={locks.isPlanLocked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "expectedResult",
+                            e.target.value,
+                            null,
+                            partKey,
+                          )
+                        }
+                        placeholder="A: (ເຕັມ)..."
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center bg-yellow-50 font-bold px-1"
+                        value={item.maxScore}
+                        disabled={locks.isExpMaxLocked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "maxScore",
+                            e.target.value,
+                            null,
+                            partKey,
+                          )
+                        }
+                      />
+                    </td>
+
+                    <td>
+                      <TrackingCell
+                        item={item}
+                        period="t30"
+                        setter={setter}
+                        data={data}
+                        partKey={partKey}
+                        updateRow={updateRow}
+                        isLocked={locks.isT30Locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center font-bold text-emerald-700 bg-emerald-50 px-1"
+                        value={item.t30.score}
+                        disabled={locks.isT30Locked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "t30",
+                            e.target.value,
+                            "score",
+                            partKey,
+                          )
+                        }
+                        placeholder="Score"
+                      />
+                    </td>
+
+                    <td>
+                      <TrackingCell
+                        item={item}
+                        period="t60"
+                        setter={setter}
+                        data={data}
+                        partKey={partKey}
+                        updateRow={updateRow}
+                        isLocked={locks.isT60Locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center font-bold text-emerald-700 bg-emerald-50 px-1"
+                        value={item.t60.score}
+                        disabled={locks.isT60Locked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "t60",
+                            e.target.value,
+                            "score",
+                            partKey,
+                          )
+                        }
+                        placeholder="Score"
+                      />
+                    </td>
+
+                    <td>
+                      <TrackingCell
+                        item={item}
+                        period="t90"
+                        setter={setter}
+                        data={data}
+                        partKey={partKey}
+                        updateRow={updateRow}
+                        isLocked={locks.isT90Locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="input-field text-center font-bold text-emerald-800 bg-emerald-100 border border-emerald-400 px-1"
+                        value={item.t90.score}
+                        disabled={locks.isT90Locked}
+                        onChange={(e) =>
+                          updateRow(
+                            setter,
+                            data,
+                            item.id,
+                            "t90",
+                            e.target.value,
+                            "score",
+                            partKey,
+                          )
+                        }
+                        placeholder="Score"
+                      />
+                    </td>
+
+                    {!locks.isPlanLocked && (
+                      <td className="no-print text-center">
+                        <button
+                          onClick={() =>
+                            setter(data.filter((i) => i.id !== item.id))
+                          }
+                          className="text-red-500 font-bold hover:bg-red-100 px-2 py-1 rounded-lg"
+                        >
+                          X
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+
+      const App = () => {
+        // 🌟 ດຶງຂໍ້ມູນຜູ້ໃຊ້ 🌟
+        const savedUser = JSON.parse(
+          localStorage.getItem("lth_erp_user") || "{}",
+        );
+
+        const [rejectPlanModal, setRejectPlanModal] = useState({
+          isOpen: false,
+          targets: [],
+          comment: "",
+        });
+
+        // 🌟 Modal ปฏิเสธผล 30/60/90 วัน 🌟
+        const [rejectTrackingModal, setRejectTrackingModal] = useState({
+          isOpen: false,
+          comment: "",
+          rejectStatus: "",  // reject_30 | reject_60 | reject_90
+          periodLabel: "",
+        });
+
+        const [employeeList, setEmployeeList] = useState([]);
+        const [employee, setEmployee] = useState("");
+        const [evalType, setEvalType] = useState("r1_r3");
+
+        // 🌟 ຕົວປ່ຽນເກັບຜູ້ປະເມີນ 2 ຄົນ 🌟
+        const [evaluator1, setEvaluator1] = useState("");
+        const [evaluator2, setEvaluator2] = useState("");
+
+        const [evalId, setEvalId] = useState(null);
+        const [ceoRemark, setCeoRemark] = useState("");
+        const [currentStatus, setCurrentStatus] = useState("draft");
+        const [isFetching, setIsFetching] = useState(false);
+        const [isSaving, setIsSaving] = useState(false);
+
+        const [part1_1, setPart1_1] = useState([]);
+        const [part1_2, setPart1_2] = useState([]);
+        const [part1_3, setPart1_3] = useState([]);
+        const [part2, setPart2] = useState([createRow("", "", "")]);
+        const [deptObjectives, setDeptObjectives] = useState([]);
+
+        // 🌟 [WEIGHT] น้ำหนักแต่ละ Part ดึงจาก lth_position_profiles 🌟
+        const [compWeight, setCompWeight] = useState(0.50);    // น้ำหนัก Part 1 (Competency)
+        const [objWeight, setObjWeight]   = useState(0.50);    // น้ำหนัก Part 2 (Objectives)
+        const [weightFound, setWeightFound] = useState(false); // true = พบใน DB
+
+        // 🌟 ຕັ້ງຄ່າໃຫ້ຜູ້ຖືກປະເມີນ = ພະນັກງານທີ່ Login ຫຼື ດຶງມາຈາກ URL ຖ້າຫົວໜ້າກົດເຂົ້າມາ 🌟
+        useEffect(() => {
+          // ກວດສອບວ່າມີການສົ່ງ emp_id ມາທາງ URL ຫຼື ບໍ່
+          const urlParams = new URLSearchParams(window.location.search);
+          const targetEmpId = urlParams.get("emp_id");
+
+          if (targetEmpId) {
+            // ຖ້າຫົວໜ້າກົດມາຈາກໜ້າ History ໃຫ້ໃຊ້ ID ລູກນ້ອງ
+            setEmployee(targetEmpId);
+          } else if (savedUser.staffCode) {
+            // ຖ້າພະນັກງານເປີດເອງ ໃຫ້ໃຊ້ ID ຕົນເອງ
+            setEmployee(savedUser.staffCode);
+            const bu = (
+              savedUser.businessUnit ||
+              savedUser.business_unit ||
+              ""
+            ).toUpperCase();
+            if (bu.includes("R4") || bu.includes("R5") || bu.includes("R6")) {
+              setEvalType("r4_r6");
+            } else {
+              setEvalType("r1_r3");
+            }
+          }
+        }, []);
+
+        const fetchMasterCompetency = async (empLevelStr, dept, pos) => {
+          try {
+            // 🌟 1. ແກ້ໄຂແຖວນີ້: ໃຫ້ສົ່ງ department ແລະ position ຂອງພະນັກງານທີ່ຖືກເລືອກໄປຫາ API 🌟
+            const res = await fetch(
+              `../api/api_get_competency_master.php?target_r=${encodeURIComponent(empLevelStr)}&department=${encodeURIComponent(dept || "")}&position=${encodeURIComponent(pos || "")}`,
+            );
+            const result = await res.json();
+            if (result.status === "success") {
+              const mapToState = (arr) =>
+                arr.map((item) => {
+                  // 🌟 max_score เป็นค่าว่าง ให้พนักงานกรอกเอง 🌟
+                  let row = createRow(item.title, item.expected_level || "", "");
+                  row.expectedResult =
+                    item.expected_result || item.description || "";
+                  return row;
+                });
+              setPart1_1(mapToState(result.data["1.1"] || []));
+              setPart1_2(mapToState(result.data["1.2"] || []));
+              setPart1_3(mapToState(result.data["1.3"] || []));
+              // 🌟 Load objectives for dropdown (employee selects manually) 🌟
+              setDeptObjectives(result.objectives || []);
+            }
+          } catch (error) {
+            console.error("Error:", error);
+          }
+        };
+
+        const calculateActual = (partKey, expStr, maxStr, actStr) => {
+          const expNum = parseFloat(expStr) || 0;
+          const maxNum = parseFloat(maxStr) || 0;
+          const actNum = parseFloat(actStr);
+
+          if (isNaN(actNum) || actNum < 0) return 0;
+
+          if (partKey === "p1") {
+            let percentage = 0;
+            if (expNum === 5) {
+              if (actNum >= 5) percentage = 100;
+              else if (actNum === 4) percentage = 70;
+              else percentage = 0;
+            } else if (expNum > 0 && expNum < 5) {
+              const diff = expNum - actNum;
+              if (diff < 0) percentage = 100;
+              else if (diff === 0) percentage = 90;
+              else if (diff === 1) percentage = 70;
+              else percentage = 0;
+            }
+            return parseFloat(((percentage / 100) * maxNum).toFixed(1));
+          } else {
+            return actNum > maxNum ? maxNum : actNum;
+          }
+        };
+
+        useEffect(() => {
+          const dept = savedUser.department || "";
+          fetch(`../api/api_get_employees.php?dept=${encodeURIComponent(dept)}`)
+            .then((res) => res.json())
+            .then((data) => {
+              if (data.status === "success") setEmployeeList(data.data);
+            })
+            .catch((err) => console.error("Error fetching employees:", err));
+        }, []);
+
+        useEffect(() => {
+          if (!employee) {
+            setEvalId(null);
+            setCurrentStatus("draft");
+            setPart1_1([]);
+            setPart1_2([]);
+            setPart1_3([]);
+            setPart2([
+              createRow("", null, ""),
+            ]);
+            // 🌟 [WEIGHT] Reset น้ำหนักกลับค่า default เมื่อยังไม่เลือกพนักงาน
+            setCompWeight(0.50);
+            setObjWeight(0.50);
+            setWeightFound(false);
+            return;
+          }
+
+          // 🌟 [WEIGHT] ดึงค่าน้ำหนัก Part 1 / Part 2 จาก DB ตามตำแหน่งพนักงาน
+          fetch(`../api/02_api_get_position_weights.php?emp_id=${encodeURIComponent(employee)}`)
+            .then((r) => r.json())
+            .then((d) => {
+              const cw = parseFloat(d.comp_weight);
+              const ow = parseFloat(d.obj_weight);
+              setCompWeight(!isNaN(cw) ? cw : 0.50);
+              setObjWeight(!isNaN(ow) ? ow : 0.50);
+              setWeightFound(d.status === "success");
+            })
+            .catch(() => {
+              setCompWeight(0.50);
+              setObjWeight(0.50);
+              setWeightFound(false);
+            });
+
+          const selectedEmpData = employeeList.find(
+            (e) => e.staff_code === employee,
+          );
+          const empLevelStr = selectedEmpData
+            ? `${selectedEmpData.role || ""} ${selectedEmpData.business_unit || ""}`.toUpperCase()
+            : "";
+
+          // 🌟 ເພີ່ມການອັບເດດ evalType ຕາມຂໍ້ມູນລູກນ້ອງທີ່ຫົວໜ້າເປີດເບິ່ງ
+          if (
+            empLevelStr.includes("R4") ||
+            empLevelStr.includes("R5") ||
+            empLevelStr.includes("R6")
+          ) {
+            setEvalType("r4_r6");
+          } else {
+            setEvalType("r1_r3");
+          }
+
+          setIsFetching(true);
+          fetch(`../api/api_get_evaluation_v5.php?emp_id=${employee}`)
+            .then((res) => res.json())
+            .then((data) => {
+              if (
+                data.status === "success" &&
+                data.data &&
+                data.data.evaluation
+              ) {
+                const ev = data.data.evaluation;
+                setEvalId(ev.id);
+                setCeoRemark(ev.ceo_remark || "");
+                setCurrentStatus(ev.status);
+
+                if (ev.evaluator_id) {
+                  const ids = ev.evaluator_id.split(",");
+                  setEvaluator1(ids[0] ? ids[0].trim() : "");
+                  setEvaluator2(ids[1] ? ids[1].trim() : "");
+                }
+
+                const mapDbToState = (dbArr, partKey) => {
+                  if (!dbArr || dbArr.length === 0) return [];
+                  return dbArr.map((db) => {
+                    const expect = db.expect_level || 0;
+                    const maxScore = parseFloat(db.max_score) || 0;
+                    const t30Score =
+                      db.track_30_score !== null && db.track_30_score !== ""
+                        ? db.track_30_score
+                        : "";
+                    const t60Score =
+                      db.track_60_score !== null && db.track_60_score !== ""
+                        ? db.track_60_score
+                        : "";
+                    const t90Score =
+                      db.track_90_score !== null && db.track_90_score !== ""
+                        ? db.track_90_score
+                        : db.actual_level || "";
+
+                    return {
+                      id: db.id,
+                      title: db.title || "",
+                      expect: expect,
+                      maxScore: maxScore,
+                      t30: {
+                        status: db.track_30_status || "",
+                        comment: db.track_30_comment || "",
+                        score: t30Score,
+                        actualScore: calculateActual(
+                          partKey,
+                          expect,
+                          maxScore,
+                          t30Score,
+                        ),
+                      },
+                      t60: {
+                        status: db.track_60_status || "",
+                        comment: db.track_60_comment || "",
+                        score: t60Score,
+                        actualScore: calculateActual(
+                          partKey,
+                          expect,
+                          maxScore,
+                          t60Score,
+                        ),
+                      },
+                      t90: {
+                        status: db.track_90_status || "",
+                        comment: db.track_90_comment || "",
+                        score: t90Score,
+                        actualScore: calculateActual(
+                          partKey,
+                          expect,
+                          maxScore,
+                          t90Score,
+                        ),
+                      },
+                      expectedResult: db.expected_result || "",
+                    };
+                  });
+                };
+
+                setPart1_1(
+                  data.data.items["1.1"]?.length
+                    ? mapDbToState(data.data.items["1.1"], "p1")
+                    : [],
+                );
+                setPart1_2(
+                  data.data.items["1.2"]?.length
+                    ? mapDbToState(data.data.items["1.2"], "p1")
+                    : [],
+                );
+                setPart1_3(
+                  data.data.items["1.3"]?.length
+                    ? mapDbToState(data.data.items["1.3"], "p1")
+                    : [],
+                );
+                setPart2(
+                  data.data.items["2"]?.length
+                    ? mapDbToState(data.data.items["2"], "p2")
+                    : [
+                        createRow("", null, ""),
+                      ],
+                );
+              } else {
+                setEvalId(null);
+                setCeoRemark("");
+                setCurrentStatus("draft");
+                fetchMasterCompetency(
+                  empLevelStr || `${savedUser.role||""} ${savedUser.businessUnit||savedUser.business_unit||""}`.toUpperCase(),
+                  selectedEmpData?.department || savedUser.department || "",
+                  selectedEmpData?.position   || savedUser.position   || "",
+                );
+                setPart2([
+                  createRow("", null, ""),
+                ]);
+              }
+              setIsFetching(false);
+            })
+            .catch((err) => {
+              console.error(err);
+              setIsFetching(false);
+            });
+        }, [employee, employeeList]);
+
+        // 🌟 ກວດສອບຖ້າພະນັກງານເປັນ Manager ໃຫ້ປ່ຽນຜູ້ປະເມີນຄົນທີ 1 ເປັນ CEO ອັດຕະໂນມັດ
+        useEffect(() => {
+          if (employee && !evalId) {
+            const empData = employeeList.find((e) => e.staff_code === employee);
+            const position =
+              empData?.position?.toLowerCase() ||
+              empData?.role?.toLowerCase() ||
+              "";
+            if (position.includes("manager") && evalType === "r4_r6") {
+              setEvaluator1("CEO");
+            } else {
+              setEvaluator1("");
+            }
+            setEvaluator2("");
+          }
+        }, [employee, evalType, employeeList, evalId]);
+
+        const safeStatus = currentStatus || "draft";
+        const isPlanPhase =
+          safeStatus.includes("draft") || safeStatus.includes("reject_plan");
+        const is30Phase =
+          safeStatus.includes("tracking_30") ||
+          safeStatus.includes("reject_30") ||
+          safeStatus.includes("reject_ceo_30");
+        const is60Phase =
+          safeStatus.includes("tracking_60") ||
+          safeStatus.includes("reject_60") ||
+          safeStatus.includes("reject_ceo_60");
+        const is90Phase =
+          safeStatus.includes("tracking_90") ||
+          safeStatus.includes("reject_90") ||
+          safeStatus.includes("reject_ceo_90");
+
+        // ກວດສອບວ່າແມ່ນເຈົ້າຂອງເອກະສານ (ພະນັກງານ) ເປັນຄົນເປີດເບິ່ງຫຼືບໍ່
+        const isSelf =
+          String(savedUser.staffCode).trim() === String(employee).trim();
+
+        // Staff form: editable only during tracking_* (self-eval turn)
+        // Locked at pending_mgr_* (waiting for MGR) and pending_emp_* (waiting to ack)
+        const staffTracking30 = safeStatus.includes("tracking_30") || safeStatus.includes("reject_30");
+        const staffTracking60 = safeStatus.includes("tracking_60") || safeStatus.includes("reject_60");
+        const staffTracking90 = safeStatus.includes("tracking_90") || safeStatus.includes("reject_90");
+        const locks = {
+          isPlanLocked: !isPlanPhase,
+          isT30Locked: !staffTracking30,
+          isT60Locked: !staffTracking60,
+          isT90Locked: !staffTracking90,
+          isExpMaxLocked: !isPlanPhase,
+        };
+
+        const getSumPeriodMax = (arr, period) =>
+          arr.reduce((sum, item) => sum + (parseFloat(item.maxScore) || 0), 0);
+        const getSumPeriodAct = (arr, period) =>
+          arr.reduce(
+            (sum, item) => sum + (parseFloat(item[period].actualScore) || 0),
+            0,
+          );
+
+        const updateRow = (
+          setter,
+          data,
+          id,
+          field,
+          value,
+          subfield = null,
+          partKey = null,
+        ) => {
+          setter(
+            data.map((item) => {
+              if (item.id === id) {
+                let updatedItem = { ...item };
+
+                if (subfield) {
+                  updatedItem[field] = { ...item[field], [subfield]: value };
+                } else {
+                  updatedItem[field] = value;
+                }
+
+                // ============================================================
+                // 🌟 ONE-TIME CHECKS: ย้ายออกมาจาก forEach เพื่อป้องกัน alert 3 ครั้ง
+                // ============================================================
+
+                // -- maxScore: ตรวจสอบห้ามเกิน 100 (ทำครั้งเดียว) --
+                if (field === "maxScore") {
+                  let newVal = parseFloat(value) || 0;
+                  let oldVal = parseFloat(item.maxScore) || 0;
+                  let p1Max =
+                    getSumPeriodMax(part1_1) +
+                    getSumPeriodMax(part1_2) +
+                    getSumPeriodMax(part1_3);
+                  let p2Max = getSumPeriodMax(part2);
+                  let currentOtherSum =
+                    partKey === "p1" ? p1Max - oldVal : p2Max - oldVal;
+                  if (currentOtherSum + newVal > 100) {
+                    updatedItem.maxScore = 100 - currentOtherSum;
+                    alert(`🔒 ລ໋ອກໄວ້! ຄະແນນລວມຂອງພາກນີ້ຫ້າມເກີນ 100 ຄະແນນ.`);
+                  } else {
+                    updatedItem.maxScore = value;
+                  }
+                }
+
+                // -- expect level: clamp 0-5 (ทำครั้งเดียว) --
+                if (field === "expect" && value !== "") {
+                  let val = parseFloat(value);
+                  if (val > 5) {
+                    updatedItem.expect = 5;
+                    alert("🔒 ລະດັບຄະແນນ (Level) ສາມາດປ້ອນໄດ້ສູງສຸດພຽງແຕ່ 5 ເທົ່ານັ້ນ!");
+                  } else if (val < 0) {
+                    updatedItem.expect = 0;
+                  }
+                }
+
+                // ============================================================
+                // 🌟 PER-PERIOD: คำนวณ actualScore ทุก period (forEach ถูกต้อง)
+                // ============================================================
+                ["t30", "t60", "t90"].forEach((period) => {
+                  // p1 tracking score: clamp 0-5 (matches only 1 period — alert fires once)
+                  if (
+                    partKey === "p1" &&
+                    field === period &&
+                    subfield === "score" &&
+                    value !== ""
+                  ) {
+                    let val = parseFloat(value);
+                    if (val > 5) {
+                      updatedItem[field][subfield] = 5;
+                      alert("🔒 ລະດັບຄະແນນ (Level) ສາມາດປ້ອນໄດ້ສູງສຸດພຽງແຕ່ 5 ເທົ່ານັ້ນ!");
+                    } else if (val < 0) {
+                      updatedItem[field][subfield] = 0;
+                    }
+                  }
+
+                  if (
+                    field === "expect" ||
+                    field === "maxScore" ||
+                    (field === period && subfield === "score")
+                  ) {
+                    const actNum = parseFloat(updatedItem[period].score);
+                    const expNum = parseFloat(updatedItem.expect) || 0;
+                    const maxNum = parseFloat(updatedItem.maxScore) || 0;
+
+                    if (partKey === "p1") {
+                      let percentage = 0;
+
+                      if (!isNaN(actNum) && actNum >= 0) {
+                        if (expNum === 5) {
+                          if (actNum >= 5) percentage = 100;
+                          else if (actNum === 4) percentage = 70;
+                          else percentage = 0;
+                        } else if (expNum > 0 && expNum < 5) {
+                          const diff = expNum - actNum;
+                          if (diff < 0) percentage = 100;
+                          else if (diff === 0) percentage = 90;
+                          else if (diff === 1) percentage = 70;
+                          else percentage = 0;
+                        }
+                        let calculatedScore = (percentage / 100) * maxNum;
+                        updatedItem[period].actualScore = parseFloat(
+                          calculatedScore.toFixed(1),
+                        );
+                      } else {
+                        updatedItem[period].actualScore = 0;
+                      }
+                    } else {
+                      if (!isNaN(actNum)) {
+                        if (actNum < 0) {
+                          updatedItem[period].score = 0;
+                          updatedItem[period].actualScore = 0;
+                          alert("🔒 ຄະແນນທີ່ໄດ້ ຫ້າມຕິດລົບ!");
+                        } else if (actNum > maxNum) {
+                          updatedItem[period].score = maxNum;
+                          updatedItem[period].actualScore = maxNum;
+                          alert(
+                            `🔒 ຄະແນນທີ່ໄດ້ ຫ້າມເກີນຄະແນນເຕັມ (${maxNum})!`,
+                          );
+                        } else {
+                          updatedItem[period].actualScore = actNum;
+                        }
+                      } else {
+                        updatedItem[period].actualScore = 0;
+                      }
+                    }
+                  }
+                });
+                return updatedItem;
+              }
+              return item;
+            }),
+          );
+        };
+
+        let activePeriod = "t30";
+        if (safeStatus.includes("60")) activePeriod = "t60";
+        else if (
+          safeStatus.includes("90") ||
+          safeStatus === "pending_ceo" ||
+          safeStatus === "completed"
+        )
+          activePeriod = "t90";
+        const periodLabel =
+          activePeriod === "t30"
+            ? "30 ວັນ"
+            : activePeriod === "t60"
+              ? "60 ວັນ"
+              : "90 ວັນ (Final)";
+
+        const p1ActActive =
+          getSumPeriodAct(part1_1, activePeriod) +
+          getSumPeriodAct(part1_2, activePeriod) +
+          getSumPeriodAct(part1_3, activePeriod);
+        const p2ActActive = getSumPeriodAct(part2, activePeriod);
+
+        const p1Max =
+          getSumPeriodMax(part1_1, activePeriod) +
+          getSumPeriodMax(part1_2, activePeriod) +
+          getSumPeriodMax(part1_3, activePeriod);
+        const p2Max = getSumPeriodMax(part2, activePeriod);
+
+        const totalMax = p1Max + p2Max;
+        const totalActActive = p1ActActive + p2ActActive;
+
+        // 🌟 [WEIGHT] Normalize คะแนนแต่ละ Part เป็น % เต็ม 100 ก่อน แล้วถ่วงน้ำหนัก
+        const p1Pct = p1Max > 0 ? (p1ActActive / p1Max) * 100 : 0;
+        const p2Pct = p2Max > 0 ? (p2ActActive / p2Max) * 100 : 0;
+        const netScoreActive = (p1Pct * compWeight) + (p2Pct * objWeight);
+
+        const getGradeText = (score) => {
+          if (score === 0 || isNaN(score)) return "-";
+          if (score >= 90) return "Excellent (ດີຍ້ຽມ)";
+          if (score >= 81.65) return "Good (ດີ)";
+          if (score >= 73.35) return "Fair (ພໍໃຊ້)";
+          if (score >= 65) return "Poor (ຄ່ອນຂ້າງແຍ່)";
+          return "Fail (ບໍ່ຜ່ານ)";
+        };
+
+        const handleSave = async (status_type) => {
+          if (!employee) return alert("ກະລຸນາລໍຖ້າ...");
+
+          if (!evaluator1)
+            return alert("ກະລຸນາເລືອກ ຜູ້ປະເມີນຄົນທີ 1 (ຫຼັກ) ກ່ອນບັນທຶກ!");
+
+          // 🌟 ตรวจสอบ Max Score รวม 100 พอดี เฉพาะตอน Submit (ไม่ใช่ Save Draft) 🌟
+          const isSendAction = (status_type !== safeStatus);
+          if (isSendAction && isPlanPhase) {
+            const allPart1 = [...part1_1, ...part1_2, ...part1_3];
+            const curP1Max = allPart1.reduce((s, i) => s + (parseFloat(i.maxScore) || 0), 0);
+            const curP2Max = part2.reduce((s, i) => s + (parseFloat(i.maxScore) || 0), 0);
+            if (allPart1.length > 0 && Math.abs(curP1Max - 100) > 0.01) {
+              return alert(`❌ ส่วนที่ 1 (Competencies): ผลรวม Max Score = ${curP1Max} คะแนน\nต้องรวมให้ได้ 100 คะแนนพอดี!\n(ขาด/เกิน ${(100 - curP1Max).toFixed(1)} คะแนน)`);
+            }
+            if (part2.length > 0 && Math.abs(curP2Max - 100) > 0.01) {
+              return alert(`❌ ส่วนที่ 2 (Job Goals): ผลรวม Max Score = ${curP2Max} คะแนน\nต้องรวมให้ได้ 100 คะแนนพอดี!\n(ขาด/เกิน ${(100 - curP2Max).toFixed(1)} คะแนน)`);
+            }
+          }
+
+          setIsSaving(true);
+          const selectedEmpName = savedUser.name || "Unknown";
+
+          const getEvalName = (code) => {
+            if (code === "CEO") return "CEO (ຜູ້ບໍລິຫານສູງສຸດ)";
+            const emp = employeeList.find((e) => e.staff_code === code);
+            return emp ? emp.name : code;
+          };
+
+          let finalEvaluatorId = evaluator1;
+          let finalEvaluatorName = getEvalName(evaluator1);
+
+          if (evaluator2) {
+            finalEvaluatorId = `${evaluator1},${evaluator2}`;
+            finalEvaluatorName = `${finalEvaluatorName} ແລະ ${getEvalName(evaluator2)}`;
+          }
+
+          const getActSumByPeriod = (period) => {
+            const p1 =
+              getSumPeriodAct(part1_1, period) +
+              getSumPeriodAct(part1_2, period) +
+              getSumPeriodAct(part1_3, period);
+            const p2 = getSumPeriodAct(part2, period);
+            return { p1, p2, total: p1 + p2 };
+          };
+
+          const act30 = getActSumByPeriod("t30");
+          const act60 = getActSumByPeriod("t60");
+          const act90 = getActSumByPeriod("t90");
+
+          // 🌟 [WEIGHT] คำนวณคะแนนถ่วงน้ำหนักแต่ละรอบ (ใช้ compWeight/objWeight จาก DB)
+          const calcWeighted = (p1a, p2a) => {
+            const pp1 = p1Max > 0 ? (p1a / p1Max) * 100 : 0;
+            const pp2 = p2Max > 0 ? (p2a / p2Max) * 100 : 0;
+            return (pp1 * compWeight) + (pp2 * objWeight);
+          };
+          const net30 = calcWeighted(act30.p1, act30.p2);
+          const net60 = calcWeighted(act60.p1, act60.p2);
+          const net90 = calcWeighted(act90.p1, act90.p2);
+
+          const mapItemForApi = (item, isPart1 = false) => ({
+            title: item.title,
+            expected_result: item.expectedResult || "",
+            expect_level: item.expect || 0,
+            track_30_status: item.t30.status || "",
+            track_30_comment: item.t30.comment || "",
+            track_30_score: item.t30.score || 0,
+            track_30_max_score: item.maxScore || 0,
+            track_30_actual_score: item.t30.actualScore || 0,
+            track_60_status: item.t60.status || "",
+            track_60_comment: item.t60.comment || "",
+            track_60_score: item.t60.score || 0,
+            track_60_max_score: item.maxScore || 0,
+            track_60_actual_score: item.t60.actualScore || 0,
+            track_90_status: item.t90.status || "",
+            track_90_comment: item.t90.comment || "",
+            track_90_score: item.t90.score || 0,
+            track_90_max_score: item.maxScore || 0,
+            track_90_actual_score: item.t90.actualScore || 0,
+            max_score: item.maxScore || 0,
+            actual_score: item.t90.actualScore || 0,
+          });
+
+          const payload = {
+            eval_id: evalId,
+            emp_id: employee,
+            emp_name: selectedEmpName,
+            eval_type: evalType,
+            evaluator_id: finalEvaluatorId,
+            evaluator_name: finalEvaluatorName,
+            p1_max: p1Max,
+            p1_actual: act90.p1,
+            p2_max: p2Max,
+            p2_actual: act90.p2,
+            net_score: net90,
+            status: status_type,
+            net_score_30: net30,
+            net_score_60: net60,
+            net_score_90: net90,
+            items: {
+              1.1: part1_1.map((item) => mapItemForApi(item, true)),
+              1.2: part1_2.map((item) => mapItemForApi(item, true)),
+              1.3: part1_3.map((item) => mapItemForApi(item, true)),
+              2: part2.map((item) => mapItemForApi(item, false)),
+            },
+          };
+
+          try {
+            const response = await fetch(
+              "../api/api_submit_evaluation_v5.php",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+              },
+            );
+            const result = await response.json();
+            setIsSaving(false);
+
+            if (result.status === "success") {
+              alert("ບັນທຶກຂໍ້ມູນສຳເລັດແລ້ວ!");
+              setEvalId(result.eval_id);
+              setCurrentStatus(status_type);
+            } else {
+              alert("ເກີດຂໍ້ຜິດພາດ: " + result.message);
+            }
+          } catch (error) {
+            setIsSaving(false);
+            alert("ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີ API ໄດ້.");
+          }
+        };
+
+        // 🌟 ພະນັກງານຮັບຊາບຜົນ 30/60/90 ວັນ (ບໍ່ re-save form, ແຕ່ update status ຢ່າງດຽວ) 🌟
+        const handleAckStatus = async (nextStatus) => {
+          if (!evalId) return alert("ບໍ່ພົບ ID ເອກະສານ! ກະລຸນາໂຫຼດໜ້ານີ້ໃໝ່");
+          setIsSaving(true);
+          try {
+            const res = await fetch("../api/api_update_status.php", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ eval_id: evalId, status: nextStatus }),
+            });
+            const result = await res.json();
+            if (result.status === "success") {
+              setCurrentStatus(nextStatus);
+              alert("ຮັບຊາບຜົນການປະເມີນສຳເລັດ!");
+            } else {
+              alert("ເກີດຂໍ້ຜິດພາດ: " + result.message);
+            }
+          } catch (err) {
+            alert("ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໄດ້.");
+          } finally {
+            setIsSaving(false);
+          }
+        };
+
+        // 🌟 ພະນັກງານປະຕິເສດຜົນ 30/60/90 ວັນ → ສົ່ງກັບ MGR ປະເມີນໃໝ່ 🌟
+        const handleRejectTracking = async () => {
+          if (!rejectTrackingModal.comment.trim())
+            return alert("ກະລຸນາລະບຸເຫດຜົນທີ່ປະຕິເສດ!");
+          if (!evalId) return alert("ບໍ່ພົບ ID ເອກະສານ!");
+          setIsSaving(true);
+          try {
+            const res = await fetch("../api/api_update_status.php", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                eval_id: evalId,
+                status: rejectTrackingModal.rejectStatus,
+                remark: rejectTrackingModal.comment,
+              }),
+            });
+            const result = await res.json();
+            if (result.status === "success") {
+              setCurrentStatus(rejectTrackingModal.rejectStatus);
+              setRejectTrackingModal({ isOpen: false, comment: "", rejectStatus: "", periodLabel: "" });
+              alert("ສົ່ງກັບໃຫ້ MGR ປະເມີນໃໝ່ສຳເລັດ!");
+            } else {
+              alert("ເກີດຂໍ້ຜິດພາດ: " + result.message);
+            }
+          } catch (err) {
+            alert("ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໄດ້.");
+          } finally {
+            setIsSaving(false);
+          }
+        };
+
+        const statusMap = {
+          pending_emp_plan: {
+            text: "ລໍຖ້າຜູ້ປະເມີນຮັບຊາບ (ແຜນເບື້ອງຕົ້ນ)",
+            style: "bg-blue-100 text-blue-700 border-blue-300",
+          },
+          reject_ceo_30: {
+            text: "❌ CEO ປະຕິເສດ - ໃຫ້ MGR ແກ້ໄຂຮອບ 30 ວັນໃໝ່",
+            style: "bg-red-100 text-red-700 border-red-300 animate-pulse",
+          },
+          reject_ceo_60: {
+            text: "❌ CEO ປະຕິເສດ - ໃຫ້ MGR ແກ້ໄຂຮອບ 60 ວັນໃໝ່",
+            style: "bg-red-100 text-red-700 border-red-300 animate-pulse",
+          },
+          reject_ceo_90: {
+            text: "❌ CEO ປະຕິເສດ - ໃຫ້ MGR ແກ້ໄຂຮອບ 90 ວັນໃໝ່",
+            style: "bg-red-100 text-red-700 border-red-300 animate-pulse",
+          },
+          draft: {
+            text: "ສະບັບຮ່າງ (ກຳລັງສ້າງແຜນ)",
+            style: "bg-gray-100 text-gray-700 border-gray-300",
+          },
+
+          reject_plan: {
+            text: "❌ ຜູ້ປະເມີນປະຕິເສດແຜນ - ກະລຸນາແກ້ໄຂ",
+            style: "bg-red-100 text-red-700 border-red-300 animate-pulse",
+          },
+          tracking_30: {
+            text: "ຮອດກຳນົດປະເມີນ 30 ວັນ",
+            style: "bg-amber-100 text-amber-700 border-amber-300",
+          },
+          pending_emp_30: {
+            text: "ລໍຖ້າພະນັກງານຮັບຊາບ (30 ວັນ)",
+            style: "bg-blue-100 text-blue-700 border-blue-300",
+          },
+          reject_30: {
+            text: "❌ ພະນັກງານປະຕິເສດຜົນ 30 ວັນ - MGR ກະລຸນາປະເມີນໃໝ່",
+            style: "bg-red-100 text-red-700 border-red-300 animate-pulse",
+          },
+          tracking_60: {
+            text: "ຮອດກຳນົດປະເມີນ 60 ວັນ",
+            style: "bg-amber-100 text-amber-700 border-amber-300",
+          },
+          pending_emp_60: {
+            text: "ລໍຖ້າພະນັກງານຮັບຊາບ (60 ວັນ)",
+            style: "bg-blue-100 text-blue-700 border-blue-300",
+          },
+          reject_60: {
+            text: "❌ ພະນັກງານປະຕິເສດຜົນ 60 ວັນ - MGR ກະລຸນາປະເມີນໃໝ່",
+            style: "bg-red-100 text-red-700 border-red-300 animate-pulse",
+          },
+          tracking_90: {
+            text: "ຮອດກຳນົດປະເມີນ 90 ວັນ (ໃຫ້ຄະແນນຕົວຈິງ)",
+            style: "bg-emerald-100 text-emerald-700 border-emerald-300",
+          },
+          pending_emp_90: {
+            text: "ລໍຖ້າພະນັກງານຮັບຊາບ (90 ວັນ)",
+            style: "bg-blue-100 text-blue-700 border-blue-300",
+          },
+          reject_90: {
+            text: "❌ ພະນັກງານປະຕິເສດຜົນ 90 ວັນ - MGR ກະລຸນາປະເມີນໃໝ່",
+            style: "bg-red-100 text-red-700 border-red-300 animate-pulse",
+          },
+          pending_ceo: {
+            text: "ລໍຖ້າ CEO ອະນຸມັດ",
+            style: "bg-yellow-100 text-yellow-800 border-yellow-400",
+          },
+          completed: {
+            text: "✅ ສຳເລັດການປະເມີນ",
+            style: "bg-emerald-600 text-white border-emerald-700",
+          },
+        };
+
+        const renderActionButtons = () => {
+          if (!employee)
+            return <p className="text-gray-500 font-medium">ກະລຸນາລໍຖ້າ...</p>;
+
+          // ກວດສອບສິດຜູ້ໃຊ້
+          const role = savedUser.role || savedUser.roleId || "";
+          const isManager =
+            role === "management" ||
+            role === "mgr" ||
+            role === "manager" ||
+            role.includes("manager");
+          const isEmployee =
+            String(savedUser.staffCode).trim() === String(employee).trim();
+
+          // 🌟 1. ປຸ່ມສຳລັບ Manager ໃນຂັ້ນຕອນກວດແຜນ & ຕັ້ງຄະແນນ
+          if (currentStatus === "pending_emp_plan" && isManager) {
+            return (
+              <div className="flex flex-wrap gap-4 w-full">
+                <button
+                  onClick={() => handleSave("pending_emp_target")}
+                  disabled={isSaving}
+                  className="bg-purple-600 hover:bg-purple-700 text-white px-8 py-3 rounded-xl font-bold shadow-md transition-all flex items-center gap-2"
+                >
+                  <i data-lucide="check-circle" className="w-5 h-5"></i>{" "}
+                  ຕັ້ງຄະແນນເປົ້າໝາຍ & ສົ່ງໃຫ້ພະນັກງານຮັບຊາບ
+                </button>
+                <button
+                  onClick={() =>
+                    setRejectPlanModal({
+                      isOpen: true,
+                      targets: [],
+                      comment: "",
+                    })
+                  }
+                  className="bg-red-500 hover:bg-red-600 text-white px-8 py-3 rounded-xl font-bold shadow-md transition-all"
+                >
+                  ປະຕິເສດແຜນ (ເລືອກຫົວຂໍ້ທີ່ຜິດ)
+                </button>
+              </div>
+            );
+          }
+
+          // 🌟 2. ປຸ່ມສຳລັບ Employee ໃນຂັ້ນຕອນຮັບຊາບຄະແນນເປົ້າໝາຍ
+          if (currentStatus === "pending_emp_target" && isEmployee) {
+            return (
+              <div className="flex gap-4 w-full">
+                <button
+                  onClick={() => handleSave("tracking_30")}
+                  disabled={isSaving}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl font-bold shadow-md transition-all"
+                >
+                  ຮັບຊາບເປົ້າໝາຍ & ຄະແນນ (ເລີ່ມຕົ້ນຮອບ 30 ວັນ)
+                </button>
+              </div>
+            );
+          }
+
+          // 🌟 3. ພະນັກງານຮັບຊາບ/ປະຕິເສດຜົນ 30/60/90 ວັນ 🌟
+          if (
+            (currentStatus === "pending_emp_30" ||
+              currentStatus === "pending_emp_60" ||
+              currentStatus === "pending_emp_90") &&
+            isEmployee
+          ) {
+            const periodLabel =
+              currentStatus === "pending_emp_30" ? "30 ວັນ" :
+              currentStatus === "pending_emp_60" ? "60 ວັນ" : "90 ວັນ (Final)";
+            const ackStatus =
+              currentStatus === "pending_emp_30" ? "tracking_60" :
+              currentStatus === "pending_emp_60" ? "tracking_90" :
+              "pending_mgr_final";  // → MGR Final Approve before CEO
+            const rejectStatus =
+              currentStatus === "pending_emp_30" ? "reject_30" :
+              currentStatus === "pending_emp_60" ? "reject_60" : "reject_90";
+            return (
+              <div className="flex flex-col gap-3 w-full">
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-sm text-blue-700 font-semibold flex items-start gap-2">
+                  <i data-lucide="info" className="w-4 h-4 shrink-0 mt-0.5"></i>
+                  <span>ກວດສອບຜົນການປະເມີນຮອບ {periodLabel} ທີ່ MGR ໃຫ້ຄະແນນໄວ້ · ຖ້າເຫັນດີໃຫ້ກົດ <b>"ຮັບຊາບ"</b> · ຖ້າບໍ່ເຫັນດີໃຫ້ກົດ <b>"ປະຕິເສດ"</b></span>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    onClick={() => handleAckStatus(ackStatus)}
+                    disabled={isSaving}
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-bold shadow-md transition-all flex items-center justify-center gap-2"
+                  >
+                    <i data-lucide="check-circle" className="w-5 h-5"></i>
+                    ຮັບຊາບຜົນ {periodLabel}
+                  </button>
+                  <button
+                    onClick={() => setRejectTrackingModal({
+                      isOpen: true, comment: "",
+                      rejectStatus, periodLabel,
+                    })}
+                    disabled={isSaving}
+                    className="bg-red-50 hover:bg-red-100 text-red-600 border-2 border-red-300 px-6 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2"
+                  >
+                    <i data-lucide="x-circle" className="w-5 h-5"></i>
+                    ປະຕິເສດ (ໃຫ້ {reviewerLabelBtn || 'MGR'} ປະເມີນໃໝ່)
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          // 4. Staff waiting for MGR/CEO review
+          // ✅ BUG FIX: ສະແດງ "CEO" ຖ້າ evaluator1 = 'CEO' ແທນ "MGR"
+          if (currentStatus === "pending_mgr_30" || currentStatus === "pending_mgr_60" || currentStatus === "pending_mgr_90") {
+            const p = currentStatus==="pending_mgr_30"?"30 ວັນ":currentStatus==="pending_mgr_60"?"60 ວັນ":"90 ວັນ";
+            const reviewerLabel = (String(evaluator1||'').trim() === 'CEO') ? 'CEO' : 'MGR';
+            return (
+              <div className="w-full text-center text-amber-700 font-bold p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-center gap-2">
+                <i data-lucide="clock" className="w-5 h-5"></i>
+                ⏳ ສົ່ງຜົນ {p} ໃຫ້ {reviewerLabel} ແລ້ວ · ກຳລັງລໍຖ້າ {reviewerLabel} ກວດ ແລະ ຢືນຢັນ
+              </div>
+            );
+          }
+          if (currentStatus.startsWith("pending_") || currentStatus === "completed" || currentStatus === "approved") {
+            // ✅ BUG FIX: ສະແດງ "CEO" ຖ້າ evaluator='CEO' ແລະ ລໍຖ້າ plan approval
+            const lockReviewer = (currentStatus === "pending_emp_plan" && String(evaluator1||'').trim() === 'CEO') ? 'CEO' : 'ຜູ້ປະເມີນ';
+            const lockMsg = currentStatus === "pending_emp_plan"
+              ? `ສົ່ງ Plan ໃຫ້ ${lockReviewer} ແລ້ວ · ກຳລັງລໍຖ້າ ${lockReviewer} ອະນຸມັດ`
+              : "ເອກະສານຖືກລັອກ (ກຳລັງລໍຖ້າດຳເນີນການ)";
+            return (
+              <div className="w-full text-center text-amber-600 font-bold p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-center gap-2">
+                <i data-lucide="clock" className="w-5 h-5"></i>
+                ⏳ {lockMsg}
+              </div>
+            );
+          }
+
+          let saveStatus = safeStatus;
+          let sendStatus = "pending_emp_plan";
+          let sendLabel = "ສົ່ງ Request ໃຫ້ຜູ້ປະເມີນ";
+
+          // ✅ BUG FIX: ໃຊ້ label "CEO" ຖ້າ evaluator1 = 'CEO' ແທນ "MGR"
+          const reviewerLabelBtn = (String(evaluator1||'').trim() === 'CEO') ? 'CEO' : 'MGR';
+          if (is30Phase) {
+            sendStatus = "pending_mgr_30";
+            sendLabel = `ສົ່ງ Self-Eval 30 ວັນ → ${reviewerLabelBtn} ກວດ`;
+          } else if (is60Phase) {
+            sendStatus = "pending_mgr_60";
+            sendLabel = `ສົ່ງ Self-Eval 60 ວັນ → ${reviewerLabelBtn} ກວດ`;
+          } else if (is90Phase) {
+            sendStatus = "pending_mgr_90";
+            sendLabel = `ສົ່ງ Self-Eval 90 ວັນ → ${reviewerLabelBtn} ກວດ`;
+          }
+
+          return (
+            <div className="flex flex-wrap gap-4 justify-between items-center w-full">
+              <button
+                onClick={() => window.print()}
+                className="no-print bg-gray-100 border border-gray-300 text-gray-700 font-bold py-2.5 px-6 rounded-xl flex items-center gap-2 transition-all hover:bg-gray-200 shadow-sm"
+              >
+                <i data-lucide="printer" className="w-5 h-5"></i> ພິມເອກະສານ
+                (Print)
+              </button>
+
+              <div className="flex gap-4">
+                <button
+                  onClick={() => handleSave(saveStatus)}
+                  disabled={isSaving}
+                  className="bg-white border-2 border-emerald-500 text-emerald-600 font-bold py-2.5 px-6 rounded-xl flex items-center gap-2 transition-all hover:bg-emerald-50 shadow-sm"
+                >
+                  <i data-lucide="save" className="w-5 h-5"></i>{" "}
+                  {isSaving ? "ກຳລັງບັນທຶກ..." : "ບັນທຶກໄວ້ກ່ອນ (Save Draft)"}
+                </button>
+                <button
+                  onClick={() => handleSave(sendStatus)}
+                  disabled={isSaving}
+                  className="font-bold py-2.5 px-8 rounded-xl flex items-center gap-2 shadow-lg ring-4 ring-emerald-50 bg-blue-600 hover:bg-blue-700 text-white transition-all"
+                >
+                  <i data-lucide="send" className="w-5 h-5"></i>{" "}
+                  {isSaving ? "ກຳລັງສົ່ງ..." : sendLabel}
+                </button>
+              </div>
+            </div>
+          );
+        };
+
+        return (
+          <div className="max-w-[1600px] mx-auto p-4 md:p-6 lg:p-8">
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-emerald-100 mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative overflow-hidden">
+              <div className="flex items-center gap-4 relative z-10">
+                <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center">
+                  <i data-lucide="clipboard-check" className="w-8 h-8"></i>
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-gray-800">
+                    แบบประเมินผลการปฏิบัติงานช่วงทดลองงาน
+                  </h1>
+                  <p className="text-emerald-600 font-medium">
+                    Performance Appraisal Form of Probation period
+                  </p>
+                </div>
+              </div>
+
+              <div className="w-full relative z-10 bg-white/80 backdrop-blur p-4 rounded-xl border border-gray-100 shadow-sm mt-4">
+                <h3 className="text-sm font-bold text-emerald-800 mb-3 border-b pb-2">
+                  ຂໍ້ມູນຜູ້ຖືກປະເມີນ (Employee Info)
+                </h3>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 bg-emerald-50 p-4 rounded-xl border border-emerald-100 mb-6">
+                  <div>
+                    <p className="text-xs text-gray-500">ລະຫັດພະນັກງານ</p>
+                    <p className="font-bold text-emerald-900">
+                      {savedUser.staffCode || "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">ຊື່ ແລະ ນາມສະກຸນ</p>
+                    <p className="font-bold text-emerald-900">
+                      {savedUser.name || "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">ຕຳແໜ່ງ (Position)</p>
+                    <p className="font-bold text-emerald-900">
+                      {savedUser.position || "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">ພະແນກ (Department)</p>
+                    <p className="font-bold text-emerald-900">
+                      {savedUser.department || "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">ລະດັບ (R-Level)</p>
+                    <p className="font-bold text-emerald-900">
+                      {savedUser.businessUnit || savedUser.business_unit || "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">
+                      ເລກທີປະເມີນ (Probation ID)
+                    </p>
+                    <p className="font-bold text-blue-600">
+                      {evalId ? `PROB-${evalId}` : "ສ້າງໃໝ່ (Draft)"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mb-4 p-4 bg-blue-50 border border-blue-100 rounded-xl">
+                  <h3 className="text-sm font-bold text-blue-800 mb-3 flex items-center gap-2">
+                    <i data-lucide="users" className="w-4 h-4"></i> ສົ່ງ Request
+                    ໃຫ້ຜູ້ປະເມີນ (Select Evaluators)
+                  </h3>
+
+                  {(() => {
+                    // 1. ດຶງຂໍ້ມູນພະນັກງານທີ່ກຳລັງຖືກປະເມີນ
+                    let targetEmp =
+                      employeeList.find(
+                        (e) =>
+                          String(e.staff_code).trim() ===
+                          String(employee).trim(),
+                      ) || {};
+                    const targetDept = String(targetEmp.department || "")
+                      .trim()
+                      .toLowerCase();
+
+                    // 2. ຟັງຊັນດຶງຕົວເລກ Level
+                    const getLevel = (empData) => {
+                      if (!empData) return 0;
+
+                      // 1. ຖ້າເປັນ CEO ໃຫ້ເປັນ 99 (ໃຫຍ່ສຸດ)
+                      const role = String(empData.role || "").toLowerCase();
+                      if (role === "ceo" || role.includes("ceo")) return 99;
+
+                      // 2. ດຶງຄ່າຈາກ business_unit
+                      const bu = String(
+                        empData.business_unit || empData.businessUnit || "",
+                      ).toUpperCase();
+                      const match = bu.match(/R(\d)/i);
+
+                      // 🌟 ແກ້ໄຂຈຸດນີ້: ຕ້ອງໃຊ້ match 🌟
+                      if (match) return parseInt(match[1], 10);
+
+                      return 0; // ຖ້າບໍ່ມີ R ເລີຍ ໃຫ້ເປັນ 0
+                    };
+
+                    const targetLevel = getLevel(targetEmp);
+                    let effectiveLevel = targetLevel <= 3 ? 3 : targetLevel;
+
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* ຜູ້ປະເມີນຄົນທີ 1 */}
+                        <div>
+                          <label className="block text-xs font-bold text-blue-700 mb-1">
+                            ຜູ້ປະເມີນຄົນທີ 1 (ຫຼັກ):{" "}
+                            <span className="text-red-500">*</span>
+                          </label>
+                          <select
+                            className="input-field border-blue-200 text-blue-900 font-bold"
+                            value={evaluator1}
+                            onChange={(e) => setEvaluator1(e.target.value)}
+                            disabled={locks.isPlanLocked}
+                          >
+                            <option value="">-- ເລືອກຫົວໜ້າ --</option>
+                            <option
+                              value="CEO"
+                              className="font-bold text-red-600"
+                            >
+                              CEO (ຜູ້ບໍລິຫານສູງສຸດ)
+                            </option>
+                            {targetLevel < 6 &&
+                              employeeList
+                                .filter((opt) => {
+                                  if (
+                                    String(opt.staff_code).trim() ===
+                                    String(employee).trim()
+                                  )
+                                    return false;
+                                  if (
+                                    String(opt.role || "").toLowerCase() ===
+                                    "ceo"
+                                  )
+                                    return false;
+
+                                  // 🌟 ບັງຄັບພະແນກດຽວກັນເທົ່ານັ້ນ (ບໍ່ໃຫ້ປົນ) 🌟
+                                  const optDept = String(opt.department || "")
+                                    .trim()
+                                    .toLowerCase();
+                                  if (optDept !== targetDept) return false;
+
+                                  // 🌟 ກອງເອົາ Level ທີ່ໃຫຍ່ກວ່າເກນ 🌟
+                                  const optLevel = getLevel(opt);
+                                  if (optLevel <= effectiveLevel) return false;
+
+                                  return true;
+                                })
+                                .map((emp, idx) => (
+                                  <option key={idx} value={emp.staff_code}>
+                                    {emp.name} ({emp.position}) -{" "}
+                                    {emp.business_unit}
+                                  </option>
+                                ))}
+                          </select>
+                        </div>
+
+                        {/* ຜູ້ປະເມີນຄົນທີ 2 */}
+                        <div>
+                          <label className="block text-xs font-bold text-blue-700 mb-1">
+                            ຜູ້ປະເມີນຄົນທີ 2 (ຖ້າມີ):
+                          </label>
+                          <select
+                            className="input-field border-blue-200 text-blue-900 font-bold"
+                            value={evaluator2}
+                            onChange={(e) => setEvaluator2(e.target.value)}
+                            disabled={locks.isPlanLocked}
+                          >
+                            <option value="">-- ບໍ່ມີ --</option>
+                            <option
+                              value="CEO"
+                              className="font-bold text-red-600"
+                            >
+                              CEO (ຜູ້ບໍລິຫານສູງສຸດ)
+                            </option>
+                            {targetLevel < 6 &&
+                              employeeList
+                                .filter((opt) => {
+                                  if (
+                                    String(opt.staff_code).trim() ===
+                                      String(employee).trim() ||
+                                    String(opt.staff_code).trim() ===
+                                      String(evaluator1).trim()
+                                  )
+                                    return false;
+                                  if (
+                                    String(opt.role || "").toLowerCase() ===
+                                    "ceo"
+                                  )
+                                    return false;
+
+                                  // 🌟 ບັງຄັບພະແນກດຽວກັນເທົ່ານັ້ນ (ບໍ່ໃຫ້ປົນ) 🌟
+                                  const optDept = String(opt.department || "")
+                                    .trim()
+                                    .toLowerCase();
+                                  if (optDept !== targetDept) return false;
+
+                                  // 🌟 ກອງເອົາ Level ທີ່ໃຫຍ່ກວ່າເກນ 🌟
+                                  const optLevel = getLevel(opt);
+                                  if (optLevel <= effectiveLevel) return false;
+
+                                  return true;
+                                })
+                                .map((emp, idx) => (
+                                  <option key={idx} value={emp.staff_code}>
+                                    {emp.name} ({emp.position}) -{" "}
+                                    {emp.business_unit}
+                                  </option>
+                                ))}
+                          </select>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {employee && !isFetching && (
+                <div
+                  className={`mt-3 p-3 border-l-4 rounded-r-lg text-sm ${statusMap[safeStatus]?.style || "bg-gray-100"}`}
+                >
+                  <p className="font-bold flex items-center gap-2">
+                    <i data-lucide="info" className="w-4 h-4"></i>{" "}
+                    ສະຖານະເອກະສານ:
+                  </p>
+                  <p className="mt-1 font-bold">
+                    {safeStatus.includes("reject_ceo")
+                      ? `❌ CEO ປະຕິເສດ - ໃຫ້ MGR ແກ້ໄຂຮອບ: ${["30 ວັນ", "60 ວັນ", "90 ວັນ (Final)"].filter((_, i) => safeStatus.includes(`reject_ceo_${(i + 1) * 30}`)).join(", ")}`
+                      : statusMap[safeStatus]?.text || safeStatus}
+                  </p>
+
+                  {safeStatus.includes("reject_ceo") && ceoRemark && (
+                    <div className="mt-3 p-3 bg-white border border-red-200 text-red-800 rounded-lg shadow-sm">
+                      <p className="font-bold mb-1 flex items-center gap-1">
+                        <i
+                          data-lucide="message-square-warning"
+                          className="w-4 h-4"
+                        ></i>{" "}
+                        ຄຳເຫັນຈາກ CEO:
+                      </p>
+                      <p className="text-xs font-semibold">{ceoRemark}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {isFetching ? (
+              <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl shadow-sm border border-emerald-100">
+                <div className="loader-spinner mb-4"></div>
+                <p className="text-emerald-600 font-bold animate-pulse">
+                  ກຳລັງດຶງຂໍ້ມູນເອກະສານ...
+                </p>
+              </div>
+            ) : (
+              <React.Fragment>
+                <div
+                  className={`bg-white p-6 rounded-2xl shadow-sm border mb-8 transition-all ${locks.isPlanLocked ? "border-gray-200 opacity-90" : "border-emerald-200 ring-2 ring-emerald-50"}`}
+                >
+                  <h2 className="text-xl font-bold text-emerald-800 mb-4 flex items-center gap-2">
+                    <span className="w-8 h-8 bg-emerald-600 text-white rounded-full flex items-center justify-center text-sm">
+                      1
+                    </span>
+                    ส่วนที่ 1: สมรรถนะหลัก (Competencies)
+                    {/* 🌟 [WEIGHT] แสดง Weight Part 1 */}
+                    <span className="ml-auto text-xs bg-blue-100 text-blue-700 border border-blue-300 px-3 py-1.5 rounded-full font-black tracking-wide">
+                      ⚖️ Weight Competency: {(compWeight * 100).toFixed(0)}%
+                    </span>
+                  </h2>
+                  <Part1Table
+                    title="1.1 Company Core Competency"
+                    data={part1_1}
+                    setter={setPart1_1}
+                    partKey="p1"
+                    updateRow={updateRow}
+                    locks={locks}
+                    criteriaTitle="ส่วนที่ 1.1 : สมรรถนะหลักพึงประสงค์ของบริษัท"
+                  />
+                  <Part1Table
+                    title="1.2 Functional Competency"
+                    data={part1_2}
+                    setter={setPart1_2}
+                    partKey="p1"
+                    updateRow={updateRow}
+                    locks={locks}
+                    criteriaTitle="ส่วนที่ 1.2 : สมรรถนะสำคัญ/จำเป็นตามลักษณะงาน"
+                    noAdd={true}
+                    fromDB={true}
+                  />
+                  <Part1Table
+                    title="1.3 Managerial Competency"
+                    data={part1_3}
+                    setter={setPart1_3}
+                    partKey="p1"
+                    updateRow={updateRow}
+                    locks={locks}
+                    criteriaTitle="ส่วนที่ 1.3 : สมรรถนะเสริมการบริหารจัดการ"
+                  />
+
+                  {/* 🌟 Real-time Max Score Counter Part 1 🌟 */}
+                  {(() => {
+                    const isExact = Math.abs(p1Max - 100) < 0.01;
+                    const remaining = 100 - p1Max;
+                    const pct = Math.min((p1Max / 100) * 100, 100);
+                    const barColor = isExact ? "bg-emerald-500" : p1Max > 100 ? "bg-red-500" : "bg-amber-400";
+                    const bgColor  = isExact ? "bg-emerald-50 border-emerald-300" : p1Max > 100 ? "bg-red-50 border-red-300" : "bg-amber-50 border-amber-300";
+                    const txtColor = isExact ? "text-emerald-700" : p1Max > 100 ? "text-red-700" : "text-amber-700";
+                    return (
+                      <div className={`border rounded-xl p-4 mt-2 ${bgColor} ${locks.isPlanLocked ? "opacity-60" : ""}`}>
+                        <div className="flex justify-between items-center mb-2">
+                          <span className={`font-bold text-sm flex items-center gap-1.5 ${txtColor}`}>
+                            {isExact ? "✅" : p1Max > 100 ? "❌" : "⚠️"}
+                            ລວມຄະແນນເຕັມ Part 1:
+                            <span className="text-xl font-black">{p1Max}</span>
+                            <span className="font-normal text-gray-500">/ 100</span>
+                            {!isExact && !locks.isPlanLocked && (
+                              <span className="ml-2 text-xs font-semibold">
+                                {remaining > 0 ? `(ຍັງຂາດ ${remaining.toFixed(1)} ຄະແນນ)` : `(ເກີນ ${Math.abs(remaining).toFixed(1)} ຄະແນນ)`}
+                              </span>
+                            )}
+                          </span>
+                          <span className={`text-sm font-bold ${txtColor}`}>
+                            ຄະແນນທີ່ເຮັດໄດ້ ({periodLabel}):{" "}
+                            <span className="text-emerald-600 text-xl ml-1">{parseFloat(p1ActActive).toFixed(1)}</span>
+                          </span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                          <div className={`h-2 rounded-full transition-all ${barColor}`} style={{width: `${pct}%`}}></div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div
+                  className={`bg-white p-6 rounded-2xl shadow-sm border mb-8 transition-all ${locks.isPlanLocked ? "border-gray-200 opacity-90" : "border-emerald-200 ring-2 ring-emerald-50"}`}
+                >
+                  <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-xl font-bold text-emerald-800 flex items-center gap-2">
+                      <span className="w-8 h-8 bg-emerald-600 text-white rounded-full flex items-center justify-center text-sm">
+                        2
+                      </span>
+                      ส่วนที่ 2: เป้าหมายในการทำงาน (Job Goal)
+                    </h2>
+                    {/* 🌟 [WEIGHT] แสดง Weight Part 2 */}
+                    <span className="text-xs bg-purple-100 text-purple-700 border border-purple-300 px-3 py-1.5 rounded-full font-black tracking-wide">
+                      ⚖️ Weight Objectives: {(objWeight * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                  <Part2Table
+                    title="Job Goals"
+                    titleHeader="ผลงานหลัก (Key Result Area)"
+                    data={part2}
+                    setter={setPart2}
+                    partKey="p2"
+                    updateRow={updateRow}
+                    locks={locks}
+                    deptObjectives={deptObjectives}
+                  />
+                  {/* 🌟 Real-time Max Score Counter Part 2 🌟 */}
+                  {(() => {
+                    const isExact = Math.abs(p2Max - 100) < 0.01;
+                    const remaining = 100 - p2Max;
+                    const pct = Math.min((p2Max / 100) * 100, 100);
+                    const barColor = isExact ? "bg-emerald-500" : p2Max > 100 ? "bg-red-500" : "bg-amber-400";
+                    const bgColor  = isExact ? "bg-emerald-50 border-emerald-300" : p2Max > 100 ? "bg-red-50 border-red-300" : "bg-amber-50 border-amber-300";
+                    const txtColor = isExact ? "text-emerald-700" : p2Max > 100 ? "text-red-700" : "text-amber-700";
+                    return (
+                      <div className={`border rounded-xl p-4 mt-4 ${bgColor} ${locks.isPlanLocked ? "opacity-60" : ""}`}>
+                        <div className="flex justify-between items-center mb-2">
+                          <span className={`font-bold text-sm flex items-center gap-1.5 ${txtColor}`}>
+                            {isExact ? "✅" : p2Max > 100 ? "❌" : "⚠️"}
+                            ລວມຄະແນນເຕັມ Part 2:
+                            <span className="text-xl font-black">{p2Max}</span>
+                            <span className="font-normal text-gray-500">/ 100</span>
+                            {!isExact && !locks.isPlanLocked && (
+                              <span className="ml-2 text-xs font-semibold">
+                                {remaining > 0 ? `(ຍັງຂາດ ${remaining.toFixed(1)} ຄະແນນ)` : `(ເກີນ ${Math.abs(remaining).toFixed(1)} ຄະແນນ)`}
+                              </span>
+                            )}
+                          </span>
+                          <span className={`text-sm font-bold ${txtColor}`}>
+                            ຄະແນນທີ່ເຮັດໄດ້ ({periodLabel}):{" "}
+                            <span className="text-emerald-600 text-xl ml-1">{parseFloat(p2ActActive).toFixed(1)}</span>
+                          </span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                          <div className={`h-2 rounded-full transition-all ${barColor}`} style={{width: `${pct}%`}}></div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="bg-emerald-900 text-white p-8 rounded-2xl mb-8 flex flex-col md:flex-row justify-between items-center shadow-xl relative overflow-hidden">
+                  <div className="absolute top-0 right-0 opacity-10">
+                    <i
+                      data-lucide="bar-chart-3"
+                      className="w-64 h-64 -mt-10 -mr-10"
+                    ></i>
+                  </div>
+                  <div className="relative z-10">
+                    <h2 className="text-3xl font-bold mb-2">
+                      สรุปผลการประเมิน
+                    </h2>
+                    <p className="text-emerald-200 text-lg">
+                      คะแนนดิบรวม: {parseFloat(totalActActive).toFixed(1)} /{" "}
+                      {totalMax}
+                    </p>
+                    <p className="text-emerald-400 text-sm mt-1">
+                      (*ຄະແນນລວມສະແດງຜົນຂອງການປະເມີນຮອບ {periodLabel})
+                    </p>
+                    {/* 🌟 [WEIGHT] แสดง Weight Card แต่ละ Part + ตัวเลขถ่วงน้ำหนัก */}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <div className="bg-blue-500/30 border border-blue-400/50 rounded-xl px-4 py-2 text-center min-w-[110px]">
+                        <div className="text-xs text-blue-200 font-semibold mb-0.5">⚖️ Weight Competency</div>
+                        <div className="text-2xl font-black text-white">{(compWeight * 100).toFixed(0)}%</div>
+                        <div className="text-xs text-blue-300 mt-0.5">
+                          {p1Pct.toFixed(1)} × {(compWeight * 100).toFixed(0)}% = <span className="font-bold text-white">{(p1Pct * compWeight).toFixed(1)}</span>
+                        </div>
+                      </div>
+                      <div className="bg-purple-500/30 border border-purple-400/50 rounded-xl px-4 py-2 text-center min-w-[110px]">
+                        <div className="text-xs text-purple-200 font-semibold mb-0.5">⚖️ Weight Objectives</div>
+                        <div className="text-2xl font-black text-white">{(objWeight * 100).toFixed(0)}%</div>
+                        <div className="text-xs text-purple-300 mt-0.5">
+                          {p2Pct.toFixed(1)} × {(objWeight * 100).toFixed(0)}% = <span className="font-bold text-white">{(p2Pct * objWeight).toFixed(1)}</span>
+                        </div>
+                      </div>
+                      {!weightFound && (
+                        <div className="bg-amber-500/30 border border-amber-400/50 rounded-xl px-3 py-2 text-center self-center">
+                          <div className="text-xs text-amber-200 font-semibold">⚠️ ใช้ Default</div>
+                          <div className="text-xs text-amber-300">ไม่พบตำแหน่งใน DB</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right relative z-10 mt-4 md:mt-0">
+                    <p className="font-bold text-emerald-300 uppercase tracking-widest text-sm">
+                      Net Score ({periodLabel})
+                    </p>
+                    <p className="text-7xl font-black text-white drop-shadow-md">
+                      {netScoreActive.toFixed(1)}%
+                    </p>
+                    <p className="text-emerald-200 font-bold mt-2">
+                      ເກຣດ: {getGradeText(netScoreActive)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="no-print bg-white p-6 rounded-2xl shadow-sm border border-emerald-200 mb-12">
+                  <h3 className="font-bold text-lg text-gray-800 mb-4 border-b pb-2 flex items-center gap-2">
+                    <i
+                      data-lucide="mouse-pointer-click"
+                      className="w-5 h-5 text-emerald-600"
+                    ></i>{" "}
+                    การจัดการข้อมูล (Actions)
+                  </h3>
+                  {renderActionButtons()}
+                </div>
+                {/* 🌟 Modal ປະຕິເສດແຜນເບື້ອງຕົ້ນຂອງ Manager 🌟 */}
+                {rejectPlanModal.isOpen && (
+                  <div className="fixed inset-0 bg-black/60 z- flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+                      <h3 className="text-xl font-bold text-red-600 mb-4 flex items-center gap-2">
+                        <i data-lucide="alert-triangle" className="w-6 h-6"></i>{" "}
+                        ປະຕິເສດແຜນ (ໃຫ້ພະນັກງານແກ້ໄຂ)
+                      </h3>
+
+                      <label className="block text-sm font-bold mb-2 text-gray-700">
+                        ເລືອກພາກທີ່ຜິດ / ຕ້ອງແກ້ໄຂ:
+                      </label>
+                      <div className="flex flex-col gap-3 mb-5 p-4 bg-red-50 rounded-xl border border-red-100">
+                        {[
+                          "Part 1.1 (Core)",
+                          "Part 1.2 (Functional)",
+                          "Part 1.3 (Managerial)",
+                          "Part 2 (Job Goals)",
+                        ].map((part) => (
+                          <label
+                            key={part}
+                            className="flex items-center gap-3 cursor-pointer font-bold text-gray-700 text-sm"
+                          >
+                            <input
+                              type="checkbox"
+                              className="w-4 h-4 accent-red-600 rounded"
+                              checked={rejectPlanModal.targets.includes(part)}
+                              onChange={(e) => {
+                                const newTargets = e.target.checked
+                                  ? [...rejectPlanModal.targets, part]
+                                  : rejectPlanModal.targets.filter(
+                                      (t) => t !== part,
+                                    );
+                                setRejectPlanModal({
+                                  ...rejectPlanModal,
+                                  targets: newTargets,
+                                });
+                              }}
+                            />{" "}
+                            ຕ້ອງແກ້ໄຂ: {part}
+                          </label>
+                        ))}
+                      </div>
+
+                      <label className="block text-sm font-bold mb-2 text-gray-700">
+                        ເຫດຜົນ (ບອກສິ່ງທີ່ຕ້ອງແກ້):
+                      </label>
+                      <textarea
+                        className="w-full border border-gray-300 rounded-xl p-3 mb-6 min-h-[100px] outline-none focus:border-red-500"
+                        placeholder="ພິມອະທິບາຍໃຫ້ນ້ອງເຂົ້າໃຈ..."
+                        value={rejectPlanModal.comment}
+                        onChange={(e) =>
+                          setRejectPlanModal({
+                            ...rejectPlanModal,
+                            comment: e.target.value,
+                          })
+                        }
+                      ></textarea>
+
+                      <div className="flex justify-end gap-3">
+                        <button
+                          onClick={() => setRejectPlanModal({ isOpen: false })}
+                          className="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-300 transition"
+                        >
+                          ຍົກເລີກ
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (rejectPlanModal.targets.length === 0)
+                              return alert(
+                                "ກະລຸນາເລືອກຢ່າງໜ້ອຍ 1 ພາກທີ່ຕ້ອງແກ້!",
+                              );
+                            if (!rejectPlanModal.comment.trim())
+                              return alert("ກະລຸນາປ້ອນເຫດຜົນ!");
+
+                            const finalRemark =
+                              "ຈຸດທີ່ຕ້ອງແກ້: " +
+                              rejectPlanModal.targets.join(", ") +
+                              "\nເຫດຜົນ: " +
+                              rejectPlanModal.comment;
+
+                            try {
+                              const res = await fetch(
+                                "../api/api_update_status.php",
+                                {
+                                  method: "POST",
+                                  headers: {
+                                    "Content-Type": "application/json",
+                                  },
+                                  body: JSON.stringify({
+                                    eval_id: evalId,
+                                    status: "reject_plan",
+                                    remark: finalRemark,
+                                  }),
+                                },
+                              );
+                              const data = await res.json();
+                              if (data.status === "success") {
+                                alert("ສົ່ງກັບໃຫ້ພະນັກງານແກ້ໄຂແລ້ວ!");
+                                window.location.href = "probation_history.html";
+                              }
+                            } catch (e) {
+                              alert("Error");
+                            }
+                          }}
+                          className="px-5 py-2.5 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition"
+                        >
+                          ຢືນຢັນການຕີກັບ
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </React.Fragment>
+            )}
+
+            {/* 🌟 Modal: พนักงานปฏิเสธผล 30/60/90 วัน 🌟 */}
+            {rejectTrackingModal.isOpen && (
+              <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[70] flex items-end md:items-center justify-center p-4">
+                <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl">
+                  <div className="p-5 bg-red-50 border-b border-red-100 rounded-t-2xl">
+                    <h3 className="text-lg font-black text-red-700 flex items-center gap-2">
+                      <i data-lucide="x-circle" className="w-6 h-6"></i>
+                      ປະຕິເສດຜົນ {rejectTrackingModal.periodLabel}
+                    </h3>
+                    <p className="text-xs text-red-400 mt-1">
+                      ຜົນຈະຖືກສົ່ງກັບ MGR ເພື່ອທົບທວນ ແລະ ປະເມີນໃໝ່ອີກຄັ້ງ
+                    </p>
+                  </div>
+                  <div className="p-5">
+                    <label className="block text-sm font-bold mb-2 text-gray-700">
+                      ເຫດຜົນທີ່ປະຕິເສດ <span className="text-red-500">*</span>
+                    </label>
+                    <textarea
+                      className="w-full border-2 border-gray-200 focus:border-red-400 rounded-xl p-3 min-h-[100px] outline-none text-sm transition mb-5"
+                      placeholder="ເຊັ່ນ: ຄະແນນທີ່ໄດ້ຮັບໃນຮອບນີ້ຍັງບໍ່ສະທ້ອນຜົນງານທີ່ແທ້ຈິງ..."
+                      value={rejectTrackingModal.comment}
+                      onChange={(e) =>
+                        setRejectTrackingModal({ ...rejectTrackingModal, comment: e.target.value })
+                      }
+                    />
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => setRejectTrackingModal({ isOpen: false, comment: "", rejectStatus: "", periodLabel: "" })}
+                        className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition"
+                      >
+                        ຍົກເລີກ
+                      </button>
+                      <button
+                        onClick={handleRejectTracking}
+                        disabled={isSaving}
+                        className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition shadow-md disabled:opacity-60"
+                      >
+                        {isSaving ? "ກຳລັງສົ່ງ..." : "ຢືນຢັນການປະຕິເສດ"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+
+      setTimeout(() => {
+        if (window.lucide) window.lucide.createIcons();
+      }, 500);
+    </script>
+  </body>
+</html>

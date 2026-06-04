@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Menu Admin</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{font-family:'IBM Plex Sans Thai',sans-serif;background:#f8fafc;}
+.fade{animation:fadeIn .15s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+th,td{white-space:nowrap;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+const API='../api/api_menu_permissions.php';
+
+const ROLES=[
+  {id:'management',label:'Management',color:'bg-red-100 text-red-800'},
+  {id:'mgr',       label:'Manager',   color:'bg-violet-100 text-violet-800'},
+  {id:'supervisor',label:'Supervisor',color:'bg-amber-100 text-amber-800'},
+  {id:'staff',     label:'Staff',     color:'bg-sky-100 text-sky-800'},
+  {id:'tech',      label:'Technical', color:'bg-emerald-100 text-emerald-800'},
+];
+
+const MENUS=[
+  {group:'Main',items:[
+    {id:'dashboard',label:'Dashboard'},
+    {id:'branch_dashboard',label:'Branch Dashboard'},
+    {id:'ceo_insights',label:'CEO Insights'},
+  ]},
+  {group:'Sales',items:[
+    {id:'retail',label:'Retail Sale'},
+    {id:'project',label:'Project Sale (B2B)'},
+    {id:'channel',label:'Channel Sale'},
+    {id:'trade_in',label:'Trade-in'},
+    {id:'cross_sell',label:'Cross-Sell Analysis'},
+  ]},
+  {group:'Marketing & Promotion',items:[
+    {id:'marketing',label:'Marketing'},
+    {id:'im_promotion',label:'IM Promotion'},
+    {id:'ce_promotion',label:'CE Promotion'},
+  ]},
+  {group:'Service Center',items:[
+    {id:'samsung',label:'Samsung Service'},
+    {id:'apple',label:'Apple Service'},
+    {id:'sales_history',label:'Queue Booking History'},
+    {id:'admin_air',label:'Electrical Install. (Air)'},
+  ]},
+  {group:'Operations',items:[
+    {id:'product',label:'Product & Pricing'},
+    {id:'customer_service',label:'Customer Service'},
+    {id:'procurement',label:'Procurement'},
+    {id:'warehouse',label:'Warehouse'},
+    {id:'stock_forecast',label:'Stock Forecast'},
+    {id:'tracking',label:'WH Tracking Real-time'},
+  ]},
+  {group:'Digital Workplace',items:[
+    {id:'approval',label:'Digital Approval'},
+    {id:'personal_kpi_page',label:'Personal KPI'},
+    {id:'air_booking',label:'Installation Booking (ລົງຕິດຕັ່ງ)'},
+    {id:'wh_booking',label:'Warehouse Booking (ລົງສາງ)'},
+    {id:'ecatalog',label:'E-Catalog'},
+    {id:'handbook',label:'Handbook'},
+    {id:'erp_manual',label:'ERP Manual'},
+  ]},
+  {group:'Back Office',items:[
+    {id:'hr',label:'HR'},
+    {id:'accounting',label:'Accounting'},
+    {id:'it',label:'IT'},
+    {id:'user_management',label:'User Management'},
+  ]},
+];
+
+// ── Cell: 3 states ─────────────────────────────────────────────
+// null = Default (ใช้ system logic), 1 = Always Show, 0 = Always Hide
+const Cell=({menuId,role,value,onChange,saving})=>{
+  const isSaving=saving===`${menuId}_${role}`;
+  const label = value===null?'—':value===1?'✅':'❌';
+  const bg    = value===null?'bg-gray-100 text-gray-400 hover:bg-gray-200'
+               :value===1  ?'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 font-bold'
+                            :'bg-red-100 text-red-600 hover:bg-red-200 font-bold';
+  const title = value===null?'Default (ใช้ system logic)\nคลิกเพื่อ Always Show'
+               :value===1  ?'Always Show\nคลิกเพื่อ Always Hide'
+                            :'Always Hide\nคลิกเพื่อ Default';
+  return <button onClick={()=>onChange(menuId,role,value)} disabled={isSaving}
+    title={title}
+    className={`w-10 h-9 rounded-lg text-xs transition-colors ${bg} ${isSaving?'opacity-50':''}`}>
+    {isSaving?<span className="inline-block animate-spin">⟳</span>:label}
+  </button>;
+};
+
+// ── Toast ──────────────────────────────────────────────────────
+const Toast=({msg,type,onClose})=>{
+  useEffect(()=>{const t=setTimeout(onClose,2500);return()=>clearTimeout(t);},[]);
+  return <div className={`fixed top-4 right-4 z-50 ${type==='success'?'bg-emerald-600':'bg-red-500'} text-white px-4 py-2.5 rounded-xl shadow-xl text-sm font-semibold flex items-center gap-2 fade`}>
+    {type==='success'?'✅':'❌'} {msg}
+    <button onClick={onClose} className="ml-1 opacity-60 hover:opacity-100">×</button>
+  </div>;
+};
+
+// ── Main ───────────────────────────────────────────────────────
+function App(){
+  const [perms,setPerms]=useState({});
+  const [saving,setSaving]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [toast,setToast]=useState(null);
+  const [user,setUser]=useState(null);
+  const [confirm,setConfirm]=useState(false);
+
+  const showToast=(m,t='success')=>setToast({msg:m,type:t});
+
+  useEffect(()=>{
+    try{const u=JSON.parse(localStorage.getItem('lth_erp_user')||'{}');setUser(u);}catch(e){}
+    load();
+  },[]);
+
+  const load=async()=>{
+    setLoading(true);
+    const r=await fetch(`${API}?action=get`);
+    const d=await r.json();
+    if(d.status==='success') setPerms(d.data||{});
+    setLoading(false);
+  };
+
+  // Cycle: null → 1 → 0 → null
+  const handleChange=async(menuId,role,cur)=>{
+    const next = cur===null?1:cur===1?0:null;
+    const key=`${menuId}_${role}`;
+    setSaving(key);
+    try{
+      const body=next===null
+        ? {action:'clear',menu_id:menuId,role}
+        : {action:'set',menu_id:menuId,role,visible:next};
+      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const d=await r.json();
+      if(d.status==='success'){
+        setPerms(p=>{
+          const np={...p,[menuId]:{...p[menuId]}};
+          if(next===null) delete np[menuId][role];
+          else np[menuId][role]=next;
+          return np;
+        });
+        showToast(`${menuId} · ${role} → ${next===null?'Default':next===1?'Always Show':'Always Hide'}`);
+      }else showToast(d.message,'error');
+    }catch(e){showToast('Error','error');}
+    setSaving(null);
+  };
+
+  const resetAll=async()=>{
+    setConfirm(false);
+    await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'clear_all'})});
+    setPerms({});
+    showToast('Reset ทั้งหมดเรียบร้อย');
+  };
+
+  const getVal=(menuId,role)=>{
+    const v=perms[menuId]?.[role];
+    return v===undefined?null:v;
+  };
+
+  const isMgmt=(user?.roleId||'').toLowerCase()==='management';
+  const overrideCount=Object.values(perms).reduce((s,m)=>s+Object.keys(m).length,0);
+
+  return <div className="min-h-screen bg-slate-50">
+    {toast&&<Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+    {confirm&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 fade">
+      <div className="bg-white rounded-2xl shadow-2xl p-6 w-80">
+        <p className="font-black text-gray-800 mb-1">Reset ทั้งหมด?</p>
+        <p className="text-gray-500 text-sm mb-5">เมนูทุกรายการจะกลับไปใช้ Default system logic</p>
+        <div className="flex gap-3">
+          <button onClick={()=>setConfirm(false)} className="flex-1 border border-gray-200 rounded-xl py-2 text-sm hover:bg-gray-50">ยกเลิก</button>
+          <button onClick={resetAll} className="flex-1 bg-red-500 text-white rounded-xl py-2 text-sm font-bold hover:bg-red-600">Reset</button>
+        </div>
+      </div>
+    </div>}
+
+    {/* Header */}
+    <div className="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-30">
+      <div className="px-4 py-3 flex items-center gap-4">
+        <button onClick={()=>window.parent.postMessage({type:'changePage',id:'dashboard'},'*')}
+          className="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 flex items-center justify-center text-emerald-700 transition-colors">
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <div className="flex-1">
+          <p className="text-[10px] text-gray-400 uppercase tracking-widest font-semibold">LTH ERP Admin</p>
+          <h1 className="font-black text-gray-800 text-lg leading-tight">Menu Visibility</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          {overrideCount>0&&<span className="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">{overrideCount} overrides</span>}
+          {isMgmt&&<button onClick={()=>setConfirm(true)}
+            className="text-xs font-semibold text-red-500 hover:text-red-700 px-3 py-1.5 rounded-xl hover:bg-red-50 transition-colors">
+            🔄 Reset All
+          </button>}
+        </div>
+      </div>
+    </div>
+
+    {!isMgmt&&<div className="p-12 text-center"><p className="text-5xl mb-3">🚫</p><p className="font-bold text-gray-600">เฉพาะ Management</p></div>}
+
+    {isMgmt&&<div className="px-4 py-5">
+      {/* Legend */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5">
+        <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">คำอธิบาย State</p>
+        <div className="flex flex-wrap gap-4 text-sm">
+          {[
+            {s:'✅',c:'bg-emerald-100 text-emerald-700',t:'Always Show',d:'แสดงเมนูนี้เสมอ ไม่ว่า dept จะเป็นอะไร'},
+            {s:'❌',c:'bg-red-100 text-red-600',t:'Always Hide',d:'ซ่อนเมนูนี้เสมอ แม้ dept/role ตรง'},
+            {s:'—',c:'bg-gray-100 text-gray-400',t:'Default',d:'ใช้ logic เดิม (dept & role)'},
+          ].map(x=>(
+            <div key={x.t} className="flex items-center gap-2">
+              <span className={`w-9 h-8 rounded-lg text-xs font-bold flex items-center justify-center ${x.c}`}>{x.s}</span>
+              <span className="font-semibold text-gray-700">{x.t}</span>
+              <span className="text-gray-400 text-xs">— {x.d}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-gray-400 mt-3">💡 คลิกที่ cell เพื่อเปลี่ยน state: — → ✅ → ❌ → —</p>
+      </div>
+
+      {loading?<div className="flex items-center justify-center py-16">
+        <div className="w-8 h-8 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"/>
+      </div>:<div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-800">
+                <th className="text-left px-4 py-3 text-slate-300 text-xs font-semibold uppercase tracking-wide sticky left-0 bg-slate-800 z-10 min-w-[180px]">
+                  เมนู
+                </th>
+                {ROLES.map(r=>(
+                  <th key={r.id} className="px-3 py-3 text-center">
+                    <span className={`text-xs font-bold px-2 py-1 rounded-full ${r.color}`}>{r.label}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {MENUS.map(group=>(
+                <React.Fragment key={group.group}>
+                  <tr className="bg-slate-50 border-t border-slate-200">
+                    <td colSpan={ROLES.length+1} className="px-4 py-2 text-xs font-black text-slate-500 uppercase tracking-wider sticky left-0 bg-slate-50">
+                      {group.group}
+                    </td>
+                  </tr>
+                  {group.items.map(item=>{
+                    const hasOverride=ROLES.some(r=>perms[item.id]?.[r.id]!==undefined);
+                    return <tr key={item.id} className={`border-b border-slate-100 hover:bg-emerald-50/30 transition-colors ${hasOverride?'bg-amber-50/40':''}`}>
+                      <td className={`px-4 py-2.5 sticky left-0 z-10 ${hasOverride?'bg-amber-50':'bg-white'}`}>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-gray-700 text-sm">{item.label}</span>
+                          {hasOverride&&<span className="text-[9px] bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded font-bold">OVERRIDE</span>}
+                        </div>
+                        <span className="text-[10px] text-gray-400 font-mono">{item.id}</span>
+                      </td>
+                      {ROLES.map(r=>(
+                        <td key={r.id} className="px-3 py-2.5 text-center">
+                          <Cell menuId={item.id} role={r.id}
+                            value={getVal(item.id,r.id)}
+                            onChange={handleChange} saving={saving}/>
+                        </td>
+                      ))}
+                    </tr>;
+                  })}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>}
+    </div>}
+  </div>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
